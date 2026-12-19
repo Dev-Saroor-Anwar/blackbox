@@ -1,0 +1,39 @@
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, Response, status
+from pydantic import AwareDatetime
+
+from app.deps import DbSession
+from app.schemas import EventIn, EventOut, EventSource, TimelineOut
+from app.services.events import get_timeline, ingest_event
+
+router = APIRouter(tags=["events"])
+
+
+@router.post(
+    "/events",
+    response_model=EventOut,
+    status_code=status.HTTP_201_CREATED,
+    responses={200: {"description": "Already received; the stored event is returned"}},
+)
+def create_event(data: EventIn, db: DbSession, response: Response) -> EventOut:
+    """Record one event. Sending the same event twice is safe: it is stored once."""
+    event, created = ingest_event(db, data)
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return EventOut.model_validate(event)
+
+
+@router.get("/timeline", response_model=TimelineOut)
+def timeline(
+    db: DbSession,
+    start: Annotated[AwareDatetime | None, Query(alias="from")] = None,
+    end: Annotated[AwareDatetime | None, Query(alias="to")] = None,
+    source: Annotated[list[EventSource] | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 500,
+) -> TimelineOut:
+    """Events in the order they happened. Filter with ?from=&to= and ?source= (repeatable)."""
+    if start and end and start > end:
+        raise HTTPException(status_code=422, detail="'from' must be before 'to'")
+    events = get_timeline(db, start=start, end=end, sources=source, limit=limit)
+    return TimelineOut(events=[EventOut.model_validate(e) for e in events], count=len(events))

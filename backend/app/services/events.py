@@ -1,0 +1,53 @@
+from datetime import datetime
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from app.models import Event
+from app.schemas import EventIn
+
+
+def ingest_event(db: Session, data: EventIn) -> tuple[Event, bool]:
+    """Save an event, ignoring it if we already have it.
+
+    Returns (event, created). Sources like GitHub can deliver the same webhook more than
+    once, so a repeat of (source, external_id) returns the stored event instead of failing.
+    The check and the insert happen in one statement, so two copies arriving at the same
+    moment can't both be saved.
+    """
+    stmt = (
+        insert(Event)
+        .values(**data.model_dump())
+        .on_conflict_do_nothing(constraint="uq_events_source_external_id")
+        .returning(Event)
+    )
+    created = db.scalars(stmt).one_or_none()
+    db.commit()
+    if created is not None:
+        return created, True
+
+    existing = db.scalars(
+        select(Event).where(Event.source == data.source, Event.external_id == data.external_id)
+    ).one()
+    return existing, False
+
+
+def get_timeline(
+    db: Session,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    sources: list[str] | None = None,
+    limit: int = 500,
+) -> list[Event]:
+    """Events in the order they happened (by occurred_at, not by when we received them)."""
+    stmt = select(Event)
+    if start is not None:
+        stmt = stmt.where(Event.occurred_at >= start)
+    if end is not None:
+        stmt = stmt.where(Event.occurred_at <= end)
+    if sources:
+        stmt = stmt.where(Event.source.in_(sources))
+    # id breaks ties so events with the same timestamp always come back in the same order.
+    stmt = stmt.order_by(Event.occurred_at, Event.id).limit(limit)
+    return list(db.scalars(stmt))
