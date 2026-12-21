@@ -6,12 +6,15 @@ os.environ.setdefault(
 )
 os.environ["GITHUB_WEBHOOK_SECRET"] = "test-secret"
 
+import fakeredis  # noqa: E402
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from rq import Queue  # noqa: E402
 
 from app import models  # noqa: E402, F401
 from app.db import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
+from app.queue import EVENTS_QUEUE, get_queue  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -32,5 +35,13 @@ def db():
 
 
 @pytest.fixture
-def client():
-    return TestClient(app)
+def queue():
+    """An in-memory queue that runs each job the moment it's added (no worker needed)."""
+    return Queue(EVENTS_QUEUE, connection=fakeredis.FakeRedis(), is_async=False)
+
+
+@pytest.fixture
+def client(queue):
+    app.dependency_overrides[get_queue] = lambda: queue
+    yield TestClient(app)
+    app.dependency_overrides.clear()

@@ -28,5 +28,25 @@ services:
       timeout: 3s
       retries: 10
 
+  # Background worker: saves queued events (later also spike detection and scoring).
+  # Runs in Docker because RQ workers need Linux; this works the same on Windows and Mac.
+  # After changing backend code, run: docker compose restart worker
+  worker:
+    build: ./backend
+    command: rq worker events --url redis://redis:6379/0 --with-scheduler
+    environment:
+      # Inside Docker, Postgres and Redis are reached by service name on their normal ports.
+      DATABASE_URL: postgresql+psycopg://blackbox:blackbox@postgres:5432/blackbox
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      # Use your local code, so a restart picks up changes without rebuilding.
+      - ./backend/app:/app/app:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   pgdata:
