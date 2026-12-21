@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://blackbox:blackbox@localhost:5433/blackbox"
     redis_url: str = "redis://localhost:6379/0"
     environment: str = "development"
+    # The secret you type into the GitHub webhook settings. GitHub signs every
+    # delivery with it, and Blackbox rejects anything not signed with it.
+    github_webhook_secret: str = ""
 
 
 @lru_cache

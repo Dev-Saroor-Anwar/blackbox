@@ -51,6 +51,7 @@ blackbox/
 │   │   ├── main.py          creates the FastAPI app and adds the routes
 │   │   ├── routes/          HTTP endpoints (health, events)
 │   │   ├── services/        the logic behind them (saving events, building the timeline)
+│   │   ├── integrations/    turning outside data (GitHub webhooks) into events
 │   │   ├── schemas.py       request and response shapes
 │   │   ├── models.py        the unified `events` table
 │   │   ├── deps.py          shared FastAPI dependencies (database session)
@@ -67,6 +68,7 @@ blackbox/
 |---|---|---|
 | GET | `/health` | `{"status":"ok","database":"up"}` when the API and database are working |
 | POST | `/events` | Records one event. `201` when new, `200` with the stored event when it was already received |
+| POST | `/webhooks/github` | Receives GitHub webhooks (signature checked). Turns `push` into one `commit` event per commit (with the files it changed), finished `workflow_run` into `ci_<result>`, and `deployment` / `deployment_status` into `deploy_<state>`. Other kinds are acknowledged and ignored |
 | GET | `/timeline` | Events in the order they happened. Optional `?from=`, `?to=` (ISO times with timezone), `?source=` (repeatable), `?limit=` (1–1000, default 500) |
 
 Try it:
@@ -80,10 +82,31 @@ curl "http://localhost:8000/timeline?from=2026-12-19T00:00:00Z"
 
 All times are returned in UTC.
 
+## Connect a GitHub repository
+
+GitHub can't reach `localhost`, so locally we use [smee.io](https://smee.io), a free relay that forwards webhooks to your machine.
+
+1. Put a long random value in `.env` as `GITHUB_WEBHOOK_SECRET`, then restart the server.
+2. Open https://smee.io/new and copy the URL it gives you.
+3. Forward it to Blackbox (keep this running in its own terminal):
+   ```bash
+   pnpm dlx smee-client --url https://smee.io/<your-channel> --target http://localhost:8000/webhooks/github
+   ```
+4. In the repository you want to watch: **Settings → Webhooks → Add webhook**
+   - Payload URL: your smee URL
+   - Content type: `application/json`
+   - Secret: the same value as `GITHUB_WEBHOOK_SECRET`
+   - Events: *Let me select individual events* → **Pushes**, **Workflow runs**, **Deployments**, **Deployment statuses**
+5. GitHub sends a `ping` right away; its delivery should show a green tick and `{"status":"pong"}`. Push a commit and it appears in `/timeline`.
+
 ## Design notes
 
 **One events table for every source.** Commits, CI runs, deploys and errors are all stored as rows with `source`, `type`, `occurred_at`, `external_id` and a JSONB `payload`. The timeline is a single query, and a new source needs no schema change.
 
 **Duplicates are stored once.** `(source, external_id)` is unique, and `POST /events` uses a single `INSERT … ON CONFLICT DO NOTHING`, so if GitHub delivers the same webhook twice (even at the same moment) it is stored once and the repeat gets the existing event back.
+
+**Webhooks are verified before they are read.** GitHub signs each delivery with HMAC-SHA256 of the raw body using a shared secret. Blackbox recomputes it and compares in constant time (`hmac.compare_digest`); anything unsigned or wrongly signed gets `401` and nothing is saved. If no secret is configured the endpoint refuses everything rather than trusting unsigned data.
+
+**A commit is identified by its SHA.** The same commit pushed to two branches, or a redelivered webhook, is stored once. A CI re-run is a new event (its attempt number is part of the ID).
 
 **Two timestamps.** `occurred_at` is when it happened (the timeline sorts by this); `received_at` is when Blackbox heard about it, since events can arrive late or out of order.

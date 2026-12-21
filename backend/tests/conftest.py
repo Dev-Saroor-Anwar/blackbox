@@ -4,6 +4,7 @@ import os
 os.environ.setdefault(
     "DATABASE_URL", "postgresql+psycopg://blackbox:blackbox@localhost:5433/blackbox_test"
 )
+os.environ["GITHUB_WEBHOOK_SECRET"] = "test-secret"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
