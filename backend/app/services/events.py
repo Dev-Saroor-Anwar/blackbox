@@ -48,6 +48,7 @@ def get_timeline(
         stmt = stmt.where(Event.occurred_at <= end)
     if sources:
         stmt = stmt.where(Event.source.in_(sources))
-    # id breaks ties so events with the same timestamp always come back in the same order.
-    stmt = stmt.order_by(Event.occurred_at, Event.id).limit(limit)
+    # Sources like GitHub only give whole seconds, so ties are common. Fall back to the order
+    # we received them in, then to id so the result is always the same.
+    stmt = stmt.order_by(Event.occurred_at, Event.received_at, Event.id).limit(limit)
     return list(db.scalars(stmt))

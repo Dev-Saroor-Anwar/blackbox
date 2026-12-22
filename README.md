@@ -82,6 +82,8 @@ blackbox/
 | POST | `/events` | Records one event. Needs the `X-API-Key` header when `BLACKBOX_API_KEY` is set (always in production). `201` when new, `200` with the stored event when it was already received |
 | POST | `/webhooks/github` | Receives GitHub webhooks (signature checked) and answers `202` straight away; a background worker saves the events. Turns `push` into one `commit` event per commit (with the files it changed), finished `workflow_run` into `ci_<result>`, and `deployment` / `deployment_status` into `deploy_<state>`. Other kinds are acknowledged and ignored |
 | GET | `/timeline` | Events in the order they happened. Optional `?from=`, `?to=` (ISO times with timezone), `?source=` (repeatable), `?limit=` (1–1000, default 500) |
+| GET | `/incidents` | Error spikes, newest first, each with when it started, how many errors, and the normal level it was compared with |
+| GET | `/incidents/{id}` | One incident |
 
 Try it:
 
@@ -110,7 +112,8 @@ uv run uvicorn app.main:app --port 8100 --reload
 2. Open http://localhost:8100/docs → `POST /release` → send `{"bad": true}`.
 3. Buy again a few times: every payment fails.
 4. Open http://localhost:8000/timeline: the commit, the deploy and the errors are there in order.
-5. Send `{"bad": false}` to fix the shop.
+5. After 5 failed payments within a minute, http://localhost:8000/incidents shows an open incident.
+6. Send `{"bad": false}` to fix the shop. The incident resolves itself after 5 minutes without errors.
 
 The commit and deploy that ShopLite reports are simulated, and marked `"demo": true` in their payload. The errors are real exceptions with real stack traces. Run its tests with `uv run pytest` inside `shoplite/`.
 
@@ -159,5 +162,12 @@ Every push to `main` redeploys automatically.
 **Writing needs a key, and a missing key fails safe.** `POST /events` checks `X-API-Key` in constant time. If no key is configured, writes are allowed only in development and refused in production, so a forgotten setting can't open the live site to fake events.
 
 **Reporting an error never breaks the app.** ShopLite answers the customer first and reports to Blackbox afterwards. If Blackbox is unreachable the failure is only logged. Reported stack traces list only the app's own files, using the same paths as GitHub, so an error can be matched to the commit that changed that file.
+
+**How a spike is detected.** For each error type, the last 60 seconds are compared with the 60 minutes before. More than 3 standard deviations above the average (z-score > 3), and at least 5 errors, opens an incident. Three details matter:
+- Random errors averaging *m* per minute vary by about √*m* anyway, so the deviation is never taken as less than that. Otherwise a steady 10 a minute would make 11 look like an outage.
+- Minutes that belong to an earlier incident are left out of the average. Otherwise one big outage would hide the next.
+- An incident stays open until 5 minutes pass without errors, so an outage that stutters is one incident. A partial unique index guarantees one open incident per error type, even if two checks run at once.
+
+**Checks run only when needed.** Each error asks for a check, but only one can wait in the queue at a time, so 10,000 errors don't cause 10,000 checks. While an incident is open, a check is also booked every minute to notice when it ends. When all is quiet nothing runs.
 
 **Two timestamps.** `occurred_at` is when it happened (the timeline sorts by this); `received_at` is when Blackbox heard about it, since events can arrive late or out of order.

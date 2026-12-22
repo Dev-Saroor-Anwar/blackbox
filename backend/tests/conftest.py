@@ -34,13 +34,15 @@ def db():
         yield session
         session.rollback()
     with engine.begin() as conn:
-        conn.exec_driver_sql("TRUNCATE events")
+        conn.exec_driver_sql("TRUNCATE events, incidents")
 
 
 @pytest.fixture
-def queue():
+def queue(monkeypatch):
     """An in-memory queue that runs each job the moment it's added (no worker needed)."""
-    return Queue(EVENTS_QUEUE, connection=fakeredis.FakeRedis(), is_async=False)
+    queue = Queue(EVENTS_QUEUE, connection=fakeredis.FakeRedis(), is_async=False)
+    monkeypatch.setattr("app.workers.tasks.get_queue", lambda: queue)
+    return queue
 
 
 @pytest.fixture

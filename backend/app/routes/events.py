@@ -2,10 +2,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import AwareDatetime
+from rq import Queue
 
 from app.deps import DbSession, require_api_key
+from app.queue import get_queue
 from app.schemas import EventIn, EventOut, EventSource, TimelineOut
 from app.services.events import get_timeline, ingest_event
+from app.workers.tasks import request_incident_check
 
 router = APIRouter(tags=["events"])
 
@@ -17,11 +20,18 @@ router = APIRouter(tags=["events"])
     dependencies=[Depends(require_api_key)],
     responses={200: {"description": "Already received; the stored event is returned"}},
 )
-def create_event(data: EventIn, db: DbSession, response: Response) -> EventOut:
+def create_event(
+    data: EventIn,
+    db: DbSession,
+    queue: Annotated[Queue, Depends(get_queue)],
+    response: Response,
+) -> EventOut:
     """Record one event. Sending the same event twice is safe: it is stored once."""
     event, created = ingest_event(db, data)
     if not created:
         response.status_code = status.HTTP_200_OK
+    elif event.source == "error":
+        request_incident_check(queue)
     return EventOut.model_validate(event)
 
 

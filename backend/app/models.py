@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, Index, String, UniqueConstraint, func
+from sqlalchemy import DateTime, Float, Index, Integer, String, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,4 +37,36 @@ class Event(Base):
     __table_args__ = (
         UniqueConstraint("source", "external_id", name="uq_events_source_external_id"),
         Index("ix_events_occurred_at", "occurred_at"),
+    )
+
+
+class Incident(Base):
+    """A period when one type of error happened far more often than normal."""
+
+    __tablename__ = "incidents"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # "open" while errors continue, "resolved" once they stop.
+    status: Mapped[str] = mapped_column(String(16), default="open")
+    error_type: Mapped[str] = mapped_column(String(64))
+    # The first error of the spike. Suspects are the changes made before this moment.
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_error_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Errors of this type since started_at.
+    error_count: Mapped[int] = mapped_column(Integer)
+    # Why it counted as a spike: normal errors per minute, and the limit that was crossed.
+    baseline_per_minute: Mapped[float] = mapped_column(Float)
+    threshold_per_minute: Mapped[float] = mapped_column(Float)
+
+    __table_args__ = (
+        # The database itself guarantees one open incident per error type.
+        Index(
+            "uq_incidents_one_open_per_type",
+            "error_type",
+            unique=True,
+            postgresql_where=text("status = 'open'"),
+        ),
+        Index("ix_incidents_started_at", "started_at"),
     )

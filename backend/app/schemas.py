@@ -35,3 +35,23 @@ class EventOut(BaseModel):
 class TimelineOut(BaseModel):
     events: list[EventOut]
     count: int
+
+
+class IncidentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    status: Literal["open", "resolved"]
+    error_type: str
+    started_at: datetime
+    last_error_at: datetime
+    detected_at: datetime
+    resolved_at: datetime | None
+    error_count: int
+    baseline_per_minute: float
+    threshold_per_minute: float
+
+
+class IncidentsOut(BaseModel):
+    incidents: list[IncidentOut]
+    count: int
