@@ -37,6 +37,24 @@ class TimelineOut(BaseModel):
     count: int
 
 
+class Suspect(BaseModel):
+    """A change that may have caused an incident, and why we think so."""
+
+    # The commit or deploy on the timeline.
+    event_id: uuid.UUID
+    kind: Literal["commit", "deploy"]
+    title: str
+    sha: str | None
+    author: str | None
+    url: str | None
+    files: list[str]
+    # When it went live; None if we never saw it deployed.
+    deployed_at: datetime | None
+    # 0-100. A way to rank suspects, not a probability.
+    score: int
+    reasons: list[str]
+
+
 class IncidentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -50,6 +68,7 @@ class IncidentOut(BaseModel):
     error_count: int
     baseline_per_minute: float
     threshold_per_minute: float
+    suspects: list[Suspect]
 
 
 class IncidentsOut(BaseModel):

@@ -59,6 +59,9 @@ class Incident(Base):
     # Why it counted as a spike: normal errors per minute, and the limit that was crossed.
     baseline_per_minute: Mapped[float] = mapped_column(Float)
     threshold_per_minute: Mapped[float] = mapped_column(Float)
+    # The changes most likely to have caused it, best match first (see services/suspects.py).
+    # Worked out again on every check while open, so a late webhook is still considered.
+    suspects: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
 
     __table_args__ = (
         # The database itself guarantees one open incident per error type.

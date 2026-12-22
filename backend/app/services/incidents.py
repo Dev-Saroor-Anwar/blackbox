@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models import Event, Incident
+from app.services.suspects import find_suspects
 
 MINUTE = timedelta(minutes=1)
 BASELINE_MINUTES = 60
@@ -48,7 +49,7 @@ def judge(current: int, history: list[int]) -> Verdict:
 
 
 def detect_spikes(db: Session, now: datetime) -> dict[str, int]:
-    """Update open incidents, resolve finished ones and open new ones."""
+    """Update open incidents, resolve finished ones, open new ones and find their suspects."""
     _refresh_open_incidents(db, now)
 
     open_types = set(db.scalars(select(Incident.error_type).where(Incident.status == "open")))
@@ -59,12 +60,12 @@ def detect_spikes(db: Session, now: datetime) -> dict[str, int]:
         verdict = judge(per_minute[0], _normal_minutes(db, error_type, per_minute, now))
         if verdict.is_spike:
             opened += _open_incident(db, error_type, verdict, now)
-    db.commit()
 
-    still_open = db.scalar(
-        select(func.count()).select_from(Incident).where(Incident.status == "open")
-    )
-    return {"opened": opened, "open": still_open or 0}
+    still_open = db.scalars(select(Incident).where(Incident.status == "open")).all()
+    for incident in still_open:
+        incident.suspects = [s.model_dump(mode="json") for s in find_suspects(db, incident)]
+    db.commit()
+    return {"opened": opened, "open": len(still_open)}
 
 
 def list_incidents(db: Session, limit: int = 50) -> list[Incident]:

@@ -82,7 +82,7 @@ blackbox/
 | POST | `/events` | Records one event. Needs the `X-API-Key` header when `BLACKBOX_API_KEY` is set (always in production). `201` when new, `200` with the stored event when it was already received |
 | POST | `/webhooks/github` | Receives GitHub webhooks (signature checked) and answers `202` straight away; a background worker saves the events. Turns `push` into one `commit` event per commit (with the files it changed), finished `workflow_run` into `ci_<result>`, and `deployment` / `deployment_status` into `deploy_<state>`. Other kinds are acknowledged and ignored |
 | GET | `/timeline` | Events in the order they happened. Optional `?from=`, `?to=` (ISO times with timezone), `?source=` (repeatable), `?limit=` (1–1000, default 500) |
-| GET | `/incidents` | Error spikes, newest first, each with when it started, how many errors, and the normal level it was compared with |
+| GET | `/incidents` | Error spikes, newest first, each with when it started, how many errors, the normal level it was compared with, and up to 5 suspects with scores and reasons |
 | GET | `/incidents/{id}` | One incident |
 
 Try it:
@@ -112,7 +112,7 @@ uv run uvicorn app.main:app --port 8100 --reload
 2. Open http://localhost:8100/docs → `POST /release` → send `{"bad": true}`.
 3. Buy again a few times: every payment fails.
 4. Open http://localhost:8000/timeline: the commit, the deploy and the errors are there in order.
-5. After 5 failed payments within a minute, http://localhost:8000/incidents shows an open incident.
+5. After 5 failed payments within a minute, http://localhost:8000/incidents shows an open incident, with "Reduce payment timeout…" as the top suspect.
 6. Send `{"bad": false}` to fix the shop. The incident resolves itself after 5 minutes without errors.
 
 The commit and deploy that ShopLite reports are simulated, and marked `"demo": true` in their payload. The errors are real exceptions with real stack traces. Run its tests with `uv run pytest` inside `shoplite/`.
@@ -167,6 +167,20 @@ Every push to `main` redeploys automatically.
 - Random errors averaging *m* per minute vary by about √*m* anyway, so the deviation is never taken as less than that. Otherwise a steady 10 a minute would make 11 look like an outage.
 - Minutes that belong to an earlier incident are left out of the average. Otherwise one big outage would hide the next.
 - An incident stays open until 5 minutes pass without errors, so an outage that stutters is one incident. A partial unique index guarantees one open incident per error type, even if two checks run at once.
+
+**How suspects are ranked.** Every commit or deploy that went live in the 2 hours before the errors gets a score out of 100, with its reasons in plain words:
+
+| Signal | Weight | Highest when |
+|---|---|---|
+| Files | 45 | it changed the file where the error was raised |
+| Time | 30 | it went live just before the errors (halves every 10 minutes) |
+| Deployed | 15 | the failing app reports running exactly that version |
+| Size | 10 | it changed many files; 0 if it changed only docs or tests |
+
+- The score ranks suspects. It is not a probability, and the weights are chosen by judgement, not learned from data.
+- A deploy names only its newest commit, so earlier commits on the same branch count as shipped by it too. Otherwise the culprit could hide behind a harmless last commit.
+- What isn't known is said ("We don't know which files it changed") and scores low, instead of being guessed.
+- Suspects are worked out again on each check while the incident is open, so a webhook that arrives late still counts.
 
 **Checks run only when needed.** Each error asks for a check, but only one can wait in the queue at a time, so 10,000 errors don't cause 10,000 checks. While an incident is open, a check is also booked every minute to notice when it ends. When all is quiet nothing runs.
 

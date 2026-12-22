@@ -10,6 +10,10 @@ node_modules/
 .next/
 .pnpm-store/
 
+# Local database files
+*.rdb
+*.sqlite3
+
 # Env & secrets
 .env
 .env.*

@@ -64,7 +64,6 @@ def _push(payload: dict[str, Any]) -> list[EventIn]:
                     "repo": _repo(payload),
                     "branch": branch,
                     "files": files,
-                    "lines_changed": None,  # GitHub doesn't send this; filled in on Day 7
                 },
             )
         )
