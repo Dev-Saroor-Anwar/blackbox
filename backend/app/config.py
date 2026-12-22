@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     # The secret you type into the GitHub webhook settings. GitHub signs every
     # delivery with it, and Blackbox rejects anything not signed with it.
     github_webhook_secret: str = ""
+    # Apps that report to POST /events send this in the X-API-Key header.
+    blackbox_api_key: str = ""
 
     @field_validator("database_url")
     @classmethod

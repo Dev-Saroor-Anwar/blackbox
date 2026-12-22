@@ -5,6 +5,9 @@ os.environ.setdefault(
     "DATABASE_URL", "postgresql+psycopg://blackbox:blackbox@localhost:5433/blackbox_test"
 )
 os.environ["GITHUB_WEBHOOK_SECRET"] = "test-secret"
+# Fixed here so a developer's own .env can't change how the tests behave.
+os.environ["BLACKBOX_API_KEY"] = ""
+os.environ["ENVIRONMENT"] = "development"
 
 import fakeredis  # noqa: E402
 import pytest  # noqa: E402

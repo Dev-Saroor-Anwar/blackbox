@@ -70,6 +70,7 @@ blackbox/
 │   │   └── db.py            database engine and sessions
 │   ├── migrations/          Alembic database migrations
 │   └── tests/
+├── shoplite/                the demo shop you can break on purpose
 └── frontend/                Next.js app (Day 8)
 ```
 
@@ -78,7 +79,7 @@ blackbox/
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/health` | `{"status":"ok","database":"up"}` when the API and database are working |
-| POST | `/events` | Records one event. `201` when new, `200` with the stored event when it was already received |
+| POST | `/events` | Records one event. Needs the `X-API-Key` header when `BLACKBOX_API_KEY` is set (always in production). `201` when new, `200` with the stored event when it was already received |
 | POST | `/webhooks/github` | Receives GitHub webhooks (signature checked) and answers `202` straight away; a background worker saves the events. Turns `push` into one `commit` event per commit (with the files it changed), finished `workflow_run` into `ci_<result>`, and `deployment` / `deployment_status` into `deploy_<state>`. Other kinds are acknowledged and ignored |
 | GET | `/timeline` | Events in the order they happened. Optional `?from=`, `?to=` (ISO times with timezone), `?source=` (repeatable), `?limit=` (1–1000, default 500) |
 
@@ -92,6 +93,26 @@ curl "http://localhost:8000/timeline?from=2026-12-19T00:00:00Z"
 ```
 
 All times are returned in UTC.
+
+## ShopLite, the shop you can break
+
+[`shoplite/`](shoplite) is a tiny shop with a switch that deploys a bad release. The bad release cuts the payment timeout in `payment.py` below what the provider needs, so every checkout fails with `PaymentTimeout`. ShopLite reports the commit, the deploy and each error to Blackbox.
+
+With the backend running, in a second terminal:
+
+```bash
+cd shoplite
+uv sync
+uv run uvicorn app.main:app --port 8100 --reload
+```
+
+1. Open http://localhost:8100 and buy something: it works.
+2. Open http://localhost:8100/docs → `POST /release` → send `{"bad": true}`.
+3. Buy again a few times: every payment fails.
+4. Open http://localhost:8000/timeline: the commit, the deploy and the errors are there in order.
+5. Send `{"bad": false}` to fix the shop.
+
+The commit and deploy that ShopLite reports are simulated, and marked `"demo": true` in their payload. The errors are real exceptions with real stack traces. Run its tests with `uv run pytest` inside `shoplite/`.
 
 ## Connect a GitHub repository
 
@@ -134,5 +155,9 @@ Every push to `main` redeploys automatically.
 **A commit is identified by its SHA.** The same commit pushed to two branches, or a redelivered webhook, is stored once. A CI re-run is a new event (its attempt number is part of the ID).
 
 **The webhook answers fast and a worker does the saving.** The endpoint checks the signature and converts the payload (no database), puts the events on a Redis queue and replies `202` in about 0.1 s. An RQ worker saves them, retrying up to 3 times (after 5 s, 30 s, 2 min) if the database hiccups. Saving is idempotent, so a retried or redelivered job can't create duplicates. If Redis is down the webhook returns `503`, so GitHub marks the delivery failed and it can be redelivered.
+
+**Writing needs a key, and a missing key fails safe.** `POST /events` checks `X-API-Key` in constant time. If no key is configured, writes are allowed only in development and refused in production, so a forgotten setting can't open the live site to fake events.
+
+**Reporting an error never breaks the app.** ShopLite answers the customer first and reports to Blackbox afterwards. If Blackbox is unreachable the failure is only logged. Reported stack traces list only the app's own files, using the same paths as GitHub, so an error can be matched to the commit that changed that file.
 
 **Two timestamps.** `occurred_at` is when it happened (the timeline sorts by this); `received_at` is when Blackbox heard about it, since events can arrive late or out of order.

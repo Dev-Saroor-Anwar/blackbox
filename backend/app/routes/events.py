@@ -1,9 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import AwareDatetime
 
-from app.deps import DbSession
+from app.deps import DbSession, require_api_key
 from app.schemas import EventIn, EventOut, EventSource, TimelineOut
 from app.services.events import get_timeline, ingest_event
 
@@ -14,6 +14,7 @@ router = APIRouter(tags=["events"])
     "/events",
     response_model=EventOut,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_api_key)],
     responses={200: {"description": "Already received; the stored event is returned"}},
 )
 def create_event(data: EventIn, db: DbSession, response: Response) -> EventOut:

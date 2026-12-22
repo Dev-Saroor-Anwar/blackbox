@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopLite</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; color: #1c1c1c; }
+  li { display: flex; align-items: center; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid #ddd; }
+  ul { list-style: none; padding: 0; } li span:first-child { flex: 1; }
+  button { font: inherit; padding: .5rem 1rem; border: 0; border-radius: 6px; background: #1d5c42; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; } #result { min-height: 1.5rem; font-weight: 600; } .failed { color: #b3261e; }
+</style>
+</head>
+<body>
+<h1>ShopLite</h1>
+<p>A demo shop. No real payments are taken.</p>
+<ul id="products"></ul>
+<p id="result" role="status"></p>
+<script>
+  const result = document.getElementById("result");
+  function show(text, failed) { result.textContent = text; result.className = failed ? "failed" : ""; }
+  async function buy(product, button) {
+    button.disabled = true;
+    try {
+      const response = await fetch("/checkout", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ product }),
+      });
+      const body = await response.json();
+      show(response.ok ? `Paid ₹${body.total}. Thank you!` : body.detail, !response.ok);
+    } catch { show("Could not reach the shop. Try again.", true); }
+    button.disabled = false;
+  }
+  fetch("/products").then(r => r.json()).then(items => {
+    for (const [id, item] of Object.entries(items)) {
+      const row = document.createElement("li");
+      const name = document.createElement("span"); name.textContent = item.name;
+      const price = document.createElement("span"); price.textContent = `₹${item.price}`;
+      const button = document.createElement("button"); button.textContent = "Buy";
+      button.setAttribute("aria-label", `Buy ${item.name}`);
+      button.onclick = () => buy(id, button);
+      row.append(name, price, button);
+      document.getElementById("products").append(row);
+    }
+  }).catch(() => show("Could not load the products.", true));
+</script>
+</body>
+</html>
