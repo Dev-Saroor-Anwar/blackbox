@@ -110,6 +110,19 @@ GitHub can't reach `localhost`, so locally we use [smee.io](https://smee.io), a 
    - Events: *Let me select individual events* → **Pushes**, **Workflow runs**, **Deployments**, **Deployment statuses**
 5. GitHub sends a `ping` right away; its delivery should show a green tick and `{"status":"pong"}`. Push a commit and it appears in `/timeline`.
 
+## Deploy (free)
+
+The API and the worker run together in one free Render web service, with Render's free Redis. Postgres is on Neon's free plan (Render's free database expires after a while; Neon's doesn't). Everything is described in [`render.yaml`](render.yaml).
+
+1. **Database (Neon).** Sign in at [neon.tech](https://neon.tech) with GitHub → create a project named `blackbox`, region **AWS Asia Pacific (Singapore)** → on the dashboard click **Connect**, turn **Connection pooling off**, and copy the connection string (`postgresql://…?sslmode=require`).
+2. **Render.** Sign in at [render.com](https://render.com) with GitHub → **New → Blueprint** → pick this repository → when asked for `DATABASE_URL`, paste the Neon string → **Apply**. The first build takes a few minutes.
+3. **Check it.** Open `https://<your-service>.onrender.com/health` → `{"status":"ok","database":"up"}`. Migrations run automatically on every deploy.
+4. **Point GitHub at it.** Render → `blackbox-api` → **Environment** → copy `GITHUB_WEBHOOK_SECRET`. Then in GitHub add a second webhook (keep the smee one for local work) with Payload URL `https://<your-service>.onrender.com/webhooks/github`, content type `application/json`, that secret, and the same four events.
+
+Every push to `main` redeploys automatically.
+
+**Free-plan behaviour.** The service sleeps after about 15 minutes without traffic and takes 30–60 s to wake. GitHub waits only 10 s for a webhook reply, so a delivery that arrives while it's asleep can show a red cross: open it in GitHub's *Recent Deliveries* and click **Redeliver**. The worker sleeps with the API, so queued jobs simply run when it wakes.
+
 ## Design notes
 
 **One events table for every source.** Commits, CI runs, deploys and errors are all stored as rows with `source`, `type`, `occurred_at`, `external_id` and a JSONB `payload`. The timeline is a single query, and a new source needs no schema change.

@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +15,16 @@ class Settings(BaseSettings):
     # The secret you type into the GitHub webhook settings. GitHub signs every
     # delivery with it, and Blackbox rejects anything not signed with it.
     github_webhook_secret: str = ""
+
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg_driver(cls, url: str) -> str:
+        """Hosts like Neon and Render give "postgres://..." or "postgresql://..." URLs.
+        SQLAlchemy needs to be told which driver to use, so rewrite them for psycopg 3."""
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url.removeprefix(prefix)
+        return url
 
 
 @lru_cache

@@ -17,5 +17,5 @@ COPY . .
 RUN uv sync --frozen --no-dev
 
 EXPOSE 8000
-# Run migrations, then serve. $PORT is set by most hosts; 8000 locally.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# Migrate, start the worker if RUN_WORKER_IN_WEB=true, then serve on $PORT (8000 locally).
+CMD ["./start.sh"]
