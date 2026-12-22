@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import AwareDatetime
@@ -42,9 +42,15 @@ def timeline(
     end: Annotated[AwareDatetime | None, Query(alias="to")] = None,
     source: Annotated[list[EventSource] | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=1000)] = 500,
+    order: Literal["asc", "desc"] = "asc",
 ) -> TimelineOut:
-    """Events in the order they happened. Filter with ?from=&to= and ?source= (repeatable)."""
+    """Events in the order they happened, or newest first with ?order=desc.
+
+    Filter with ?from=&to= and ?source= (repeatable).
+    """
     if start and end and start > end:
         raise HTTPException(status_code=422, detail="'from' must be before 'to'")
-    events = get_timeline(db, start=start, end=end, sources=source, limit=limit)
+    events = get_timeline(
+        db, start=start, end=end, sources=source, limit=limit, newest_first=order == "desc"
+    )
     return TimelineOut(events=[EventOut.model_validate(e) for e in events], count=len(events))

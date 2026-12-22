@@ -122,3 +122,13 @@ def test_timeline_respects_limit(client, db):
     response = client.get("/timeline", params={"limit": 2})
 
     assert response.json()["count"] == 2
+
+
+def test_newest_first_returns_the_latest_events_when_there_are_too_many(client, db):
+    for minute in range(5):
+        client.post(
+            "/events",
+            json=make_event(external_id=f"c{minute}", occurred_at=f"2026-12-19T10:0{minute}:00Z"),
+        )
+    body = client.get("/timeline", params={"order": "desc", "limit": 2}).json()
+    assert [e["external_id"] for e in body["events"]] == ["c4", "c3"]

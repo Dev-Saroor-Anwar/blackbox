@@ -1,0 +1,60 @@
+import type { Incident, TimelineEvent } from "@/services/api";
+
+let next = 0;
+
+/** An event for tests, `minute` minutes after 10:00 UTC. */
+export function makeEvent(
+  source: string,
+  type: string,
+  minute: number,
+  payload: Record<string, unknown> = {},
+): TimelineEvent {
+  const id = `event-${++next}`;
+  const occurred_at = new Date(Date.UTC(2026, 11, 22, 10, 0) + minute * 60_000).toISOString();
+  return { id, source, type, occurred_at, received_at: occurred_at, external_id: id, payload };
+}
+
+export function makeIncident(overrides: Partial<Incident> = {}): Incident {
+  return {
+    id: "incident-1",
+    status: "open",
+    error_type: "PaymentTimeout",
+    started_at: "2026-12-22T10:05:00Z",
+    last_error_at: "2026-12-22T10:06:00Z",
+    detected_at: "2026-12-22T10:05:02Z",
+    resolved_at: null,
+    error_count: 40,
+    baseline_per_minute: 0,
+    threshold_per_minute: 5,
+    suspects: [
+      {
+        event_id: "event-x",
+        kind: "commit",
+        title: "Reduce payment timeout",
+        sha: "abcdef1234",
+        author: "Riya",
+        url: null,
+        files: ["shoplite/app/payment.py"],
+        deployed_at: "2026-12-22T10:04:00Z",
+        score: 93,
+        reasons: ["Changed shoplite/app/payment.py, where the error was raised"],
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** Newest first, like the API. */
+export const sampleEvents = () => [
+  makeEvent("error", "PaymentTimeout", 5.05, { message: "No answer within 50 ms", files: ["shoplite/app/payment.py"] }),
+  makeEvent("error", "PaymentTimeout", 5, { message: "No answer within 50 ms", files: ["shoplite/app/payment.py"] }),
+  makeEvent("deploy", "deploy_success", 4, { sha: "abcdef1234", deployment_id: 7, repo: "me/shop" }),
+  makeEvent("deploy", "deploy_in_progress", 3, { sha: "abcdef1234", deployment_id: 7, repo: "me/shop" }),
+  makeEvent("github", "commit", 2, {
+    sha: "abcdef1234",
+    message: "Reduce payment timeout\n\nMakes checkout faster.",
+    author: "Riya",
+    files: ["shoplite/app/payment.py", "README.md"],
+    url: "https://github.com/me/shop/commit/abcdef1234",
+  }),
+];

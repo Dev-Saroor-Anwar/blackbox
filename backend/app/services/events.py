@@ -39,8 +39,13 @@ def get_timeline(
     end: datetime | None = None,
     sources: list[str] | None = None,
     limit: int = 500,
+    newest_first: bool = False,
 ) -> list[Event]:
-    """Events in the order they happened (by occurred_at, not by when we received them)."""
+    """Events in the order they happened (by occurred_at, not by when we received them).
+
+    When there are more than `limit`, you get the oldest ones, or the newest ones if
+    `newest_first` is set.
+    """
     stmt = select(Event)
     if start is not None:
         stmt = stmt.where(Event.occurred_at >= start)
@@ -50,5 +55,8 @@ def get_timeline(
         stmt = stmt.where(Event.source.in_(sources))
     # Sources like GitHub only give whole seconds, so ties are common. Fall back to the order
     # we received them in, then to id so the result is always the same.
-    stmt = stmt.order_by(Event.occurred_at, Event.received_at, Event.id).limit(limit)
+    order = (Event.occurred_at, Event.received_at, Event.id)
+    if newest_first:
+        order = tuple(column.desc() for column in order)
+    stmt = stmt.order_by(*order).limit(limit)
     return list(db.scalars(stmt))

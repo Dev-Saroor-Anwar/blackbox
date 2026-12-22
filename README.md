@@ -11,7 +11,7 @@ Blackbox puts a codebase's commits, CI runs, deploys and errors on one timeline,
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2, Alembic — managed with **uv** |
 | Database | PostgreSQL 16 |
 | Queue | Redis 7 + RQ worker (runs in Docker) |
-| Frontend | Next.js + Tailwind — managed with **pnpm** (from Day 8) |
+| Frontend | Next.js, Tailwind, TanStack Query — managed with **pnpm** |
 
 ## Run it locally
 
@@ -31,6 +31,18 @@ uv run uvicorn app.main:app --reload
 
 Open http://localhost:8000/health → `{"status":"ok","database":"up"}`
 API docs: http://localhost:8000/docs
+
+### The website
+
+With the backend running, in another terminal:
+
+```bash
+cd frontend
+pnpm install
+pnpm dev                     # http://localhost:3000
+```
+
+`pnpm test`, `pnpm lint`, `pnpm typecheck` and `pnpm build` check it. After changing the API, run `pnpm gen:api` to update the types. To look at the live data instead of your local backend, put `BLACKBOX_API_URL=https://blackbox-api-pqtw.onrender.com` in `frontend/.env.local`.
 
 ### The background worker
 
@@ -71,7 +83,14 @@ blackbox/
 │   ├── migrations/          Alembic database migrations
 │   └── tests/
 ├── shoplite/                the demo shop you can break on purpose
-└── frontend/                Next.js app (Day 8)
+└── frontend/
+    ├── src/app/             pages (App Router)
+    ├── src/components/      shared UI, plus one folder per area (timeline/)
+    ├── src/hooks/           data hooks (useTimeline, useIncidents)
+    ├── src/services/        API calls (api.ts is the base client)
+    ├── src/lib/             logic without UI (grouping events, dates)
+    ├── src/types/api.ts     generated from the backend, see scripts/gen-api.mjs
+    └── src/mocks/ src/test/ fake API and helpers for tests
 ```
 
 ## API
@@ -81,7 +100,7 @@ blackbox/
 | GET | `/health` | `{"status":"ok","database":"up"}` when the API and database are working |
 | POST | `/events` | Records one event. Needs the `X-API-Key` header when `BLACKBOX_API_KEY` is set (always in production). `201` when new, `200` with the stored event when it was already received |
 | POST | `/webhooks/github` | Receives GitHub webhooks (signature checked) and answers `202` straight away; a background worker saves the events. Turns `push` into one `commit` event per commit (with the files it changed), finished `workflow_run` into `ci_<result>`, and `deployment` / `deployment_status` into `deploy_<state>`. Other kinds are acknowledged and ignored |
-| GET | `/timeline` | Events in the order they happened. Optional `?from=`, `?to=` (ISO times with timezone), `?source=` (repeatable), `?limit=` (1–1000, default 500) |
+| GET | `/timeline` | Events in the order they happened. Optional `?from=`, `?to=` (ISO times with timezone), `?source=` (repeatable), `?limit=` (1–1000, default 500), `?order=desc` for newest first |
 | GET | `/incidents` | Error spikes, newest first, each with when it started, how many errors, the normal level it was compared with, and up to 5 suspects with scores and reasons |
 | GET | `/incidents/{id}` | One incident |
 
@@ -143,6 +162,8 @@ The API and the worker run together in one free Render web service, with Render'
 3. **Check it.** Open `https://<your-service>.onrender.com/health` → `{"status":"ok","database":"up"}`. Migrations run automatically on every deploy.
 4. **Point GitHub at it.** Render → `blackbox-api` → **Environment** → copy `GITHUB_WEBHOOK_SECRET`. Then in GitHub add a second webhook (keep the smee one for local work) with Payload URL `https://<your-service>.onrender.com/webhooks/github`, content type `application/json`, that secret, and the same four events.
 
+5. **The website (Vercel).** Sign in at [vercel.com](https://vercel.com) with GitHub → **Add New → Project** → import this repository → set **Root Directory** to `frontend` → **Deploy**. No settings are needed: on Vercel it uses the live API by default (`BLACKBOX_API_URL` overrides it).
+
 Every push to `main` redeploys automatically.
 
 **Free-plan behaviour.** The service sleeps after about 15 minutes without traffic and takes 30–60 s to wake. GitHub waits only 10 s for a webhook reply, so a delivery that arrives while it's asleep can show a red cross: open it in GitHub's *Recent Deliveries* and click **Redeliver**. The worker sleeps with the API, so queued jobs simply run when it wakes.
@@ -181,6 +202,10 @@ Every push to `main` redeploys automatically.
 - A deploy names only its newest commit, so earlier commits on the same branch count as shipped by it too. Otherwise the culprit could hide behind a harmless last commit.
 - What isn't known is said ("We don't know which files it changed") and scores low, instead of being guessed.
 - Suspects are worked out again on each check while the incident is open, so a webhook that arrives late still counts.
+
+**The website groups events so people can read them.** A deploy's created, in-progress and success events become one line with how long it took. Errors of one type less than a minute apart become one line with a count. Values inside event payloads come from outside, so they are checked before use, and only `http(s)` addresses become links.
+
+**The browser only talks to the website.** Next.js forwards `/api/*` to the backend, so no cross-origin access has to be opened on the API.
 
 **Checks run only when needed.** Each error asks for a check, but only one can wait in the queue at a time, so 10,000 errors don't cause 10,000 checks. While an incident is open, a check is also booked every minute to notice when it ends. When all is quiet nothing runs.
 
