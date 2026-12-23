@@ -4,9 +4,9 @@ import { formatClock, formatDuration, formatRate, plural } from "@/lib/time";
 import type { Entry } from "@/lib/timeline";
 import { RecorderStrip } from "./RecorderStrip";
 
-export function TimelineEntry({ entry }: { entry: Entry }) {
+export function TimelineEntry({ entry, marked = false }: { entry: Entry; marked?: boolean }) {
   return (
-    <li className="flex gap-3 sm:gap-6">
+    <li id={entry.id} aria-current={marked || undefined} className="flex scroll-mt-24 gap-3 sm:gap-6">
       <time
         dateTime={new Date(entry.time).toISOString()}
         className="hidden w-18 shrink-0 pt-4 text-right text-sm text-faded sm:block"
@@ -14,7 +14,7 @@ export function TimelineEntry({ entry }: { entry: Entry }) {
         {formatClock(entry.time)}
       </time>
       <RecorderStrip entry={entry} />
-      <div className="min-w-0 flex-1 py-3.5">
+      <div className={`min-w-0 flex-1 py-3.5 ${marked ? "-mx-3 bg-sheet px-3" : ""}`}>
         <span className="text-xs text-faded sm:hidden">{formatClock(entry.time)}</span>
         <EntryBody entry={entry} />
       </div>

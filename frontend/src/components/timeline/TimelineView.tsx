@@ -2,6 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, useMemo } from "react";
+import { useAddressTarget } from "@/hooks/useAddressTarget";
 import { useIncidents } from "@/hooks/useIncidents";
 import { useTimeline } from "@/hooks/useTimeline";
 import { formatClock, formatDuration } from "@/lib/time";
@@ -44,6 +45,7 @@ export function TimelineView() {
     entries.filter((entry) => !hidden.has(entry.lane)),
     timeline.dataUpdatedAt,
   );
+  const target = useAddressTarget(entries.length > 0);
   const open = incidentList?.filter((incident) => incident.status === "open") ?? [];
 
   return (
@@ -105,7 +107,7 @@ export function TimelineView() {
                         <span className="py-4">Quiet for {formatDuration(quiet)}</span>
                       </li>
                     )}
-                    <TimelineEntry entry={entry} />
+                    <TimelineEntry entry={entry} marked={entry.id === target} />
                   </Fragment>
                 );
               })}

@@ -24,6 +24,8 @@ services:
         generateValue: true # copy it from the Render dashboard into GitHub's webhook settings
       - key: BLACKBOX_API_KEY
         generateValue: true # apps such as ShopLite send this to POST /events
+      - key: GEMINI_API_KEY
+        sync: false # optional, from aistudio.google.com: lets Gemini write the postmortems
       - key: RUN_WORKER_IN_WEB
         value: "true" # free plan: the worker runs inside the API container
       - key: ENVIRONMENT

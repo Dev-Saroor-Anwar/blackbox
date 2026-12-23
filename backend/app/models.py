@@ -2,7 +2,18 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, Float, Index, Integer, String, UniqueConstraint, func, text
+from sqlalchemy import (
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -73,3 +84,23 @@ class Incident(Base):
         ),
         Index("ix_incidents_started_at", "started_at"),
     )
+
+
+class Postmortem(Base):
+    """The written report about one incident."""
+
+    __tablename__ = "postmortems"
+
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("incidents.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Markdown. "[2]" refers to source number 2.
+    markdown: Mapped[str] = mapped_column(Text)
+    # The facts it is based on: [{"number": 2, "text": "...", "event_id": "..."}]
+    sources: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # "ai" or "template"
+    written_by: Mapped[str] = mapped_column(String(16))
+    model: Mapped[str | None] = mapped_column(String(64))
+    # Was the incident still open? If so, the report can be written again once it's over.
+    while_open: Mapped[bool]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

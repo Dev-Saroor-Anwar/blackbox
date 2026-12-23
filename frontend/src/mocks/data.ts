@@ -1,4 +1,4 @@
-import type { Incident, IncidentErrors, TimelineEvent } from "@/services/api";
+import type { Incident, IncidentErrors, Postmortem, TimelineEvent } from "@/services/api";
 
 let next = 0;
 
@@ -73,6 +73,23 @@ export function makeErrors(overrides: Partial<IncidentErrors> = {}): IncidentErr
       files: ["shoplite/app/payment.py", "shoplite/app/main.py"],
       endpoint: "POST /checkout",
     }),
+    ...overrides,
+  };
+}
+
+export function makePostmortem(overrides: Partial<Postmortem> = {}): Postmortem {
+  return {
+    markdown:
+      "# PaymentTimeout, 22 December 2026\n\n## Summary\n\nPayments failed 40 times. [1]\n\n## What to do next\n\n- Add a test for slow payments. [2]\n",
+    sources: [
+      { number: 1, text: "40 errors happened in 1 minute.", event_id: "event-first" },
+      { number: 2, text: "The incident is still open.", event_id: null },
+    ],
+    written_by: "ai",
+    model: "gemini-helium",
+    while_open: false,
+    created_at: "2026-12-22T10:07:00Z",
+    can_rewrite: false,
     ...overrides,
   };
 }

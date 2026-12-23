@@ -8,6 +8,7 @@ os.environ["GITHUB_WEBHOOK_SECRET"] = "test-secret"
 # Fixed here so a developer's own .env can't change how the tests behave.
 os.environ["BLACKBOX_API_KEY"] = ""
 os.environ["ENVIRONMENT"] = "development"
+os.environ["GEMINI_API_KEY"] = ""  # tests must never call the real AI
 
 import fakeredis  # noqa: E402
 import pytest  # noqa: E402
@@ -34,7 +35,7 @@ def db():
         yield session
         session.rollback()
     with engine.begin() as conn:
-        conn.exec_driver_sql("TRUNCATE events, incidents")
+        conn.exec_driver_sql("TRUNCATE events, incidents, postmortems")
 
 
 @pytest.fixture

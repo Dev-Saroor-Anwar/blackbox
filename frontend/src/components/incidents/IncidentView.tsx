@@ -7,6 +7,7 @@ import { useIncident, useIncidentErrors } from "@/hooks/useIncidents";
 import { formatDuration, formatMoment, formatRate, plural } from "@/lib/time";
 import { ApiError, type Incident, type TimelineEvent } from "@/services/api";
 import { ErrorChart } from "./ErrorChart";
+import { PostmortemSection } from "./PostmortemSection";
 import { SuspectList } from "./SuspectList";
 
 export function IncidentView() {
@@ -41,6 +42,10 @@ export function IncidentView() {
 
       <Section title="What changed before it broke">
         <SuspectList suspects={incident.suspects} />
+      </Section>
+
+      <Section title="Report">
+        <PostmortemSection incidentId={incident.id} />
       </Section>
 
       <Section title="Errors per minute">

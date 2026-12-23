@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { expect, it, vi } from "vitest";
-import { makeIncident } from "@/mocks/data";
+import { makeIncident, makePostmortem } from "@/mocks/data";
 import { server } from "@/mocks/server";
 import { renderWithProviders } from "@/test/render";
 import { IncidentList } from "./IncidentList";
@@ -51,4 +51,39 @@ it("explains an empty list", async () => {
   server.use(http.get("*/api/incidents", () => HttpResponse.json({ incidents: [], count: 0 })));
   renderWithProviders(<IncidentList />);
   expect(await screen.findByText("No incidents so far")).toBeVisible();
+});
+
+it("writes a report and links each statement to its fact", async () => {
+  renderWithProviders(<IncidentView />);
+  await userEvent.click(await screen.findByRole("button", { name: "Write the report" }));
+
+  expect(await screen.findByText(/Payments failed 40 times/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Fact 1" })).toHaveAttribute("href", "#fact-1");
+  expect(screen.getByRole("link", { name: "Show on the timeline" })).toHaveAttribute("href", "/timeline#event-first");
+  expect(screen.getByText(/Written by Google Gemini/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Write/ })).not.toBeInTheDocument();
+});
+
+it("says when a report was made without AI, and lets you try again", async () => {
+  const report = makePostmortem({ written_by: "template", model: null, can_rewrite: true });
+  server.use(http.get("*/api/incidents/:id/postmortem", () => HttpResponse.json(report)));
+  renderWithProviders(<IncidentView />);
+  expect(await screen.findByText("Filled in from a template, without AI.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Write it again" }));
+  expect(await screen.findByText(/Written by Google Gemini/)).toBeVisible();
+});
+
+it("explains when the report couldn't be written", async () => {
+  server.use(http.post("*/api/incidents/:id/postmortem", () => new HttpResponse(null, { status: 503 })));
+  renderWithProviders(<IncidentView />);
+  await userEvent.click(await screen.findByRole("button", { name: "Write the report" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("couldn’t be written");
+  expect(screen.getByRole("button", { name: "Write the report" })).toBeEnabled();
+});
+
+it("waits when someone else is already having it written", async () => {
+  server.use(http.post("*/api/incidents/:id/postmortem", () => new HttpResponse(null, { status: 409 })));
+  renderWithProviders(<IncidentView />);
+  await userEvent.click(await screen.findByRole("button", { name: "Write the report" }));
+  expect(await screen.findByRole("button", { name: "Writing the report…" })).toBeDisabled();
 });

@@ -91,3 +91,21 @@ class IncidentErrorsOut(BaseModel):
     buckets: list[ErrorBucket]
     # The first error of the incident, as an example.
     example: EventOut | None
+
+
+class Source(BaseModel):
+    number: int
+    text: str
+    # The event on the timeline that this fact comes from.
+    event_id: uuid.UUID | None
+
+
+class PostmortemOut(BaseModel):
+    markdown: str
+    sources: list[Source]
+    written_by: Literal["ai", "template"]
+    model: str | None
+    while_open: bool
+    created_at: datetime
+    # True if writing it again could give a better report.
+    can_rewrite: bool

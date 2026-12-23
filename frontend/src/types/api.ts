@@ -120,6 +120,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/incidents/{incident_id}/postmortem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Postmortem
+         * @description The report about this incident, or null if none has been written.
+         */
+        get: operations["get_postmortem_incidents__incident_id__postmortem_get"];
+        put?: never;
+        /**
+         * Write Postmortem
+         * @description Write the report, or return the existing one if it can't be improved.
+         *
+         *     Takes up to a minute. Answers 409 if it is already being written.
+         */
+        post: operations["write_postmortem_incidents__incident_id__postmortem_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks/github": {
         parameters: {
             query?: never;
@@ -278,6 +304,38 @@ export interface components {
             incidents: components["schemas"]["IncidentOut"][];
             /** Count */
             count: number;
+        };
+        /** PostmortemOut */
+        PostmortemOut: {
+            /** Markdown */
+            markdown: string;
+            /** Sources */
+            sources: components["schemas"]["Source"][];
+            /**
+             * Written By
+             * @enum {string}
+             */
+            written_by: "ai" | "template";
+            /** Model */
+            model: string | null;
+            /** While Open */
+            while_open: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Can Rewrite */
+            can_rewrite: boolean;
+        };
+        /** Source */
+        Source: {
+            /** Number */
+            number: number;
+            /** Text */
+            text: string;
+            /** Event Id */
+            event_id: string | null;
         };
         /**
          * Suspect
@@ -522,6 +580,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IncidentErrorsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_postmortem_incidents__incident_id__postmortem_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostmortemOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_postmortem_incidents__incident_id__postmortem_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostmortemOut"];
                 };
             };
             /** @description Validation Error */

@@ -104,6 +104,8 @@ blackbox/
 | GET | `/incidents` | Error spikes, newest first, each with when it started, how many errors, the normal level it was compared with, and up to 5 suspects with scores and reasons |
 | GET | `/incidents/{id}` | One incident |
 | GET | `/incidents/{id}/errors` | Errors over time around the incident (for the chart), and its first error as an example |
+| GET | `/incidents/{id}/postmortem` | The written report, or `null` if there is none |
+| POST | `/incidents/{id}/postmortem` | Writes the report (up to a minute), or returns the existing one if it can't be improved. `409` while it is being written |
 
 Try it:
 
@@ -163,7 +165,8 @@ The API and the worker run together in one free Render web service, with Render'
 3. **Check it.** Open `https://<your-service>.onrender.com/health` → `{"status":"ok","database":"up"}`. Migrations run automatically on every deploy.
 4. **Point GitHub at it.** Render → `blackbox-api` → **Environment** → copy `GITHUB_WEBHOOK_SECRET`. Then in GitHub add a second webhook (keep the smee one for local work) with Payload URL `https://<your-service>.onrender.com/webhooks/github`, content type `application/json`, that secret, and the same four events.
 
-5. **The website (Vercel).** Sign in at [vercel.com](https://vercel.com) with GitHub → **Add New → Project** → import this repository → set **Root Directory** to `frontend` → **Deploy**. No settings are needed: on Vercel it uses the live API by default (`BLACKBOX_API_URL` overrides it).
+5. **AI reports (optional).** Create a free key at [aistudio.google.com](https://aistudio.google.com) → **Get API key**, and add it in Render → `blackbox-api` → **Environment** as `GEMINI_API_KEY`. Without it, reports are filled in from a template.
+6. **The website (Vercel).** Sign in at [vercel.com](https://vercel.com) with GitHub → **Add New → Project** → import this repository → set **Root Directory** to `frontend` → **Deploy**. No settings are needed: on Vercel it uses the live API by default (`BLACKBOX_API_URL` overrides it).
 
 Every push to `main` redeploys automatically.
 
@@ -207,6 +210,12 @@ Every push to `main` redeploys automatically.
 **The website groups events so people can read them.** A deploy's created, in-progress and success events become one line with how long it took. Errors of one type less than a minute apart become one line with a count. Values inside event payloads come from outside, so they are checked before use, and only `http(s)` addresses become links.
 
 **The error chart starts at the incident.** The server counts errors in one-minute buckets lined up with the first error, so the jump is never split between two bars. Long incidents get wider buckets and are shown as an average per minute. Under the chart is a table with the same numbers, for anyone who can't use the chart.
+
+**The AI is checked, not trusted.** Blackbox turns an incident into numbered facts, and Gemini must name the facts behind every sentence. Code then removes any claim that names no real fact or contains a number that isn't in the facts. If the summary, cause or suggestions don't survive, or the AI is down or over its limit, a template tells the same story. What this can't catch is a wrong sentence with a valid source and no numbers, so the page shows every fact next to the report and asks the reader to check it.
+
+**One report per incident.** A finished report is stored and returned as it is, so visitors can't use up the free AI quota. It can be written again only if it was written while the incident was still open, or without the AI. A lock stops two people having it written at the same moment.
+
+**What the AI gets.** Only the facts shown on the page: times, counts, commit titles, file names and the error message. People's names and the code itself are never sent. On Gemini's free plan Google may use what is sent to improve its products, so use a paid key for private projects.
 
 **The browser only talks to the website.** Next.js forwards `/api/*` to the backend, so no cross-origin access has to be opened on the API.
 
