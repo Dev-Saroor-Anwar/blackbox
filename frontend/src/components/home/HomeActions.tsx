@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { LoginButton } from "@/components/LoginButton";
+import { button } from "@/components/ui/button";
 import { useMe } from "@/hooks/useAccount";
 
 /** Why someone was sent back here from logging in (see the backend's routes/auth.py). */
@@ -19,25 +20,19 @@ export function HomeActions() {
   return (
     <>
       {problem && !data?.user && (
-        <p role="alert" className="mt-6 max-w-xl border-l-4 border-alarm bg-sheet px-4 py-3">
+        <p role="alert" className="mt-6 max-w-lg rounded-lg bg-alarm-soft px-4 py-3 text-sm">
           {problem}
         </p>
       )}
       <div className="mt-8 flex flex-wrap gap-3">
         {data?.user ? (
-          <Link
-            href="/projects"
-            className="inline-flex min-h-12 items-center bg-ink px-5 font-bold text-sheet hover:bg-ink/85"
-          >
+          <Link href="/projects" className={button.primary}>
             Open your repositories
           </Link>
         ) : (
           <LoginButton />
         )}
-        <Link
-          href="/p/demo/timeline"
-          className="inline-flex min-h-12 items-center border-2 border-ink bg-sheet px-5 font-bold hover:bg-paper"
-        >
+        <Link href="/p/demo/overview" className={button.secondary}>
           See the demo
         </Link>
       </div>

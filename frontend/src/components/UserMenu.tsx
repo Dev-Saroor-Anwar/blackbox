@@ -5,19 +5,22 @@ import { usePathname } from "next/navigation";
 import { useLogOut, useMe } from "@/hooks/useAccount";
 import { loginHref } from "@/services/account";
 
-const LINK = "rounded-sm py-2 underline decoration-grid decoration-2 underline-offset-4 hover:decoration-ink";
+const LINK =
+  "flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-faded hover:bg-paper hover:text-ink";
 
-export function UserMenu() {
+export function UserMenu({ stacked = false }: { stacked?: boolean }) {
   const { data } = useMe();
   const logOut = useLogOut();
   const pathname = usePathname();
   if (!data) return null;
   return (
-    <div className="order-2 ml-auto flex items-center gap-4 text-sm sm:order-3">
+    <div className={`flex items-center ${stacked ? "lg:flex-col lg:items-stretch" : ""}`}>
       {data.user ? (
         <>
           <Link href="/projects" className={LINK}>
-            Your repositories
+            {/* Shorter on phones, so it fits on one line. */}
+            <span className="sm:hidden">Repositories</span>
+            <span className="hidden sm:inline">Your repositories</span>
           </Link>
           <button
             type="button"

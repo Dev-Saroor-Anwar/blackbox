@@ -1,7 +1,8 @@
 "use client";
 
+import { Rocket } from "lucide-react";
 import { useState } from "react";
-import { LaneMark } from "@/components/timeline/LaneMark";
+import { Disclosure } from "@/components/ui/Disclosure";
 import { type Bar, layoutChart } from "@/lib/chart";
 import { formatClock, plural } from "@/lib/time";
 import type { Incident, IncidentErrors } from "@/services/api";
@@ -34,9 +35,13 @@ export function ErrorChart({ data, incident }: { data: IncidentErrors; incident:
           <div className="relative h-full">
             <p
               className={`absolute bottom-1.5 flex max-w-[70%] items-center gap-1.5 text-sm ${marker.x > 0.5 ? "flex-row-reverse text-right" : ""}`}
-              style={marker.x > 0.5 ? { right: `calc(${percent(1 - marker.x)} - 6px)` } : { left: `calc(${percent(marker.x)} - 6px)` }}
+              style={
+                marker.x > 0.5
+                  ? { right: `calc(${percent(1 - marker.x)} - 6px)` }
+                  : { left: `calc(${percent(marker.x)} - 6px)` }
+              }
             >
-              <LaneMark lane="deploy" />
+              <Rocket className="size-4 shrink-0 text-deploy" aria-hidden="true" />
               <span className="line-clamp-2 leading-tight">
                 <strong>{marker.title}</strong> went live
               </span>
@@ -63,7 +68,7 @@ export function ErrorChart({ data, incident }: { data: IncidentErrors; incident:
         </div>
         <div
           aria-hidden="true"
-          className="relative mr-1 h-56 flex-1 touch-pan-y border-b-2 border-ink bg-sheet"
+          className="relative mr-1 h-56 flex-1 touch-pan-y border-b border-ink/40"
           onPointerMove={pick}
           onPointerDown={pick}
           onPointerLeave={(event) => event.pointerType === "mouse" && setPicked(null)}
@@ -85,7 +90,7 @@ export function ErrorChart({ data, incident }: { data: IncidentErrors; incident:
             {bars.map((bar) => (
               <span key={bar.start} className="flex h-full flex-1 items-end justify-center px-px">
                 <span
-                  className="w-full max-w-6 rounded-t-[3px] bg-alarm"
+                  className="w-full max-w-6 rounded-t bg-alarm"
                   // A bar with any errors is always tall enough to see.
                   style={{ height: percent(bar.perMinute / top), minHeight: bar.errors > 0 ? 3 : 0 }}
                 />
@@ -93,7 +98,7 @@ export function ErrorChart({ data, incident }: { data: IncidentErrors; incident:
             ))}
           </div>
           <span
-            className="absolute inset-x-0 border-t-2 border-dashed border-ink"
+            className="absolute inset-x-0 border-t border-dashed border-ink"
             style={{ bottom: percent(limit / top) }}
           />
           <span
@@ -103,7 +108,10 @@ export function ErrorChart({ data, incident }: { data: IncidentErrors; incident:
             Incident above {limit.toLocaleString("en", { maximumFractionDigits: 1 })}
           </span>
           {marker && (
-            <span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-deploy" style={{ left: percent(marker.x) }} />
+            <span
+              className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-deploy"
+              style={{ left: percent(marker.x) }}
+            />
           )}
         </div>
       </div>
@@ -113,25 +121,26 @@ export function ErrorChart({ data, incident }: { data: IncidentErrors; incident:
         <span>{hoursMinutes(to)}</span>
       </div>
 
-      <details className="mt-4 text-sm">
-        <summary className="w-fit cursor-pointer py-1 text-faded hover:text-ink">Show the numbers</summary>
-        <table className="mt-2 text-left">
-          <thead>
-            <tr className="border-b border-grid">
-              <th className="py-1.5 pr-10 font-normal text-faded">From</th>
-              <th className="py-1.5 font-normal text-faded">Errors</th>
-            </tr>
-          </thead>
-          <tbody>
-            {bars.map((bar) => (
-              <tr key={bar.start} className={bar.errors > 0 ? "font-bold" : ""}>
-                <td className="py-0.5 pr-10">{formatClock(bar.start)}</td>
-                <td className="py-0.5">{bar.errors.toLocaleString("en")}</td>
+      <div className="mt-3">
+        <Disclosure label="Show the numbers">
+          <table className="text-left text-sm">
+            <thead>
+              <tr className="border-b border-grid">
+                <th className="py-1.5 pr-10 font-normal text-faded">From</th>
+                <th className="py-1.5 font-normal text-faded">Errors</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
+            </thead>
+            <tbody>
+              {bars.map((bar) => (
+                <tr key={bar.start} className={bar.errors > 0 ? "font-bold" : ""}>
+                  <td className="py-0.5 pr-10">{formatClock(bar.start)}</td>
+                  <td className="py-0.5">{bar.errors.toLocaleString("en")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Disclosure>
+      </div>
     </figure>
   );
 }

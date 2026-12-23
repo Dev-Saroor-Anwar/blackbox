@@ -24,7 +24,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/timeline", destination: "/p/demo/timeline", permanent: false },
       { source: "/incidents/:path*", destination: "/p/demo/incidents/:path*", permanent: false },
-      { source: "/p/:project", destination: "/p/:project/timeline", permanent: false },
+      { source: "/p/:project", destination: "/p/:project/overview", permanent: false },
     ];
   },
 };

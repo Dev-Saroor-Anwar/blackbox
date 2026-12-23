@@ -28,7 +28,6 @@ const loggedOut = () =>
 it("shows a project to its members", async () => {
   renderWithProviders(<ProjectGate>private things</ProjectGate>);
   expect(await screen.findByText("private things")).toBeVisible();
-  expect(screen.getByText("riya/shop, private")).toBeVisible();
 });
 
 it("asks visitors to log in, and brings them back to the same page", async () => {
@@ -54,15 +53,23 @@ it("shows the demo to everyone straight away", () => {
 
 it("lists repositories and says what is missing", async () => {
   renderWithProviders(<ProjectList />);
-  expect(await screen.findByRole("link", { name: "riya/shop" })).toHaveAttribute("href", "/p/project-1/timeline");
-  expect(screen.getByText(/Error reporting isn’t set up/)).toBeVisible();
+  expect(await screen.findByRole("link", { name: "riya/shop" })).toHaveAttribute(
+    "href",
+    "/p/project-1/overview",
+  );
+  expect(screen.getByText("Setup not finished")).toBeVisible();
   expect(screen.getByRole("link", { name: "Add or remove repositories" })).toBeVisible();
 });
 
 it("guides someone without repositories", async () => {
-  server.use(http.get("*/api/projects", () => HttpResponse.json({ projects: [], install_url: "https://x.test" })));
+  server.use(
+    http.get("*/api/projects", () => HttpResponse.json({ projects: [], install_url: "https://x.test" })),
+  );
   renderWithProviders(<ProjectList />);
-  expect(await screen.findByRole("link", { name: "Choose repositories" })).toHaveAttribute("href", "https://x.test");
+  expect(await screen.findByRole("link", { name: "Choose repositories" })).toHaveAttribute(
+    "href",
+    "https://x.test",
+  );
 });
 
 it("shows a new key once", async () => {
@@ -70,7 +77,9 @@ it("shows a new key once", async () => {
   expect(screen.queryByText("bbx_secret")).not.toBeInTheDocument();
   await userEvent.click(await screen.findByRole("button", { name: "Create a key" }));
   expect(await screen.findByText("bbx_secret")).toBeVisible();
-  expect(screen.getByText("Create a key").parentElement).toHaveClass("hidden");
+  expect(screen.getByRole("button", { name: "Create a key", hidden: true }).parentElement).toHaveClass(
+    "hidden",
+  );
 });
 
 it("warns before a key is replaced", async () => {
@@ -85,7 +94,7 @@ it("first page offers both ways in, and explains a failed login", async () => {
   address.query = "login=cancelled";
   renderWithProviders(<HomeActions />);
   expect(screen.getByRole("link", { name: "Continue with GitHub" })).toBeVisible();
-  expect(screen.getByRole("link", { name: "See the demo" })).toHaveAttribute("href", "/p/demo/timeline");
+  expect(screen.getByRole("link", { name: "See the demo" })).toHaveAttribute("href", "/p/demo/overview");
   expect(screen.getByRole("alert")).toHaveTextContent("You cancelled logging in");
 });
 

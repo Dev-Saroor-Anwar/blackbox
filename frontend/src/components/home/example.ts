@@ -47,9 +47,9 @@ export const EXAMPLE_ENTRIES: Entry[] = [
     lastMs: at(14, 36, 6),
     type: "PaymentTimeout",
     count: 184,
-    message: "No answer from the payment provider",
-    file: "app/payment.py",
-    endpoint: "POST /checkout",
+    message: null,
+    file: null,
+    endpoint: null,
   },
   {
     id: "example-deploy",
@@ -63,16 +63,6 @@ export const EXAMPLE_ENTRIES: Entry[] = [
     simulated: false,
   },
   {
-    id: "example-tests",
-    lane: "ci",
-    kind: "ci",
-    time: at(14, 30, 51),
-    workflow: "Tests",
-    result: "success",
-    sha: "4b286eb",
-    url: null,
-  },
-  {
     id: "example-commit",
     lane: "commit",
     kind: "commit",
@@ -81,7 +71,7 @@ export const EXAMPLE_ENTRIES: Entry[] = [
     author: "Riya",
     sha: "4b286eb",
     url: null,
-    files: ["app/payment.py"],
+    files: [],
     simulated: false,
   },
 ];

@@ -1,7 +1,10 @@
 "use client";
 
+import { ChevronRight, CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { FailedMessage, WaitingMessage } from "@/components/ServerStates";
+import { Badge } from "@/components/ui/Badge";
+import { Card, PageHeader } from "@/components/ui/Card";
 import { useIncidents } from "@/hooks/useIncidents";
 import { useProjectId } from "@/hooks/useProjectId";
 import { formatMoment, plural } from "@/lib/time";
@@ -11,50 +14,60 @@ export function IncidentList() {
   const { data, isError, refetch, dataUpdatedAt } = useIncidents(project);
   return (
     <>
-      <div className="pt-6 pb-8 sm:pt-10">
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Incidents</h1>
-        <p className="mt-3 max-w-xl leading-relaxed">
-          Each time one kind of error happened far more often than normal, newest first.
-        </p>
-      </div>
-      {!data ? (
-        isError ? (
-          <FailedMessage title="The incidents couldn’t be loaded" onRetry={() => refetch()} />
+      <PageHeader title="Incidents">
+        An incident is a moment when errors suddenly jumped. Open one to see what caused it.
+      </PageHeader>
+      <Card className="overflow-hidden">
+        {!data ? (
+          isError ? (
+            <FailedMessage title="The incidents couldn’t be loaded" onRetry={() => refetch()} />
+          ) : (
+            <WaitingMessage what="the incidents" />
+          )
+        ) : data.incidents.length === 0 ? (
+          <div className="px-5 py-10 text-center">
+            <CircleCheck className="mx-auto mb-3 size-8 text-deploy" aria-hidden="true" />
+            <p className="font-medium">No incidents so far</p>
+            <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-faded">
+              One opens by itself when the same error happens at least 5 times in a minute and that isn’t
+              normal.
+            </p>
+          </div>
         ) : (
-          <WaitingMessage what="the incidents" />
-        )
-      ) : data.incidents.length === 0 ? (
-        <>
-          <p className="font-bold">No incidents so far</p>
-          <p className="mt-1 max-w-md text-sm text-faded">
-            One opens by itself when at least 5 errors of the same kind arrive within a minute and that isn’t normal.
-          </p>
-        </>
-      ) : (
-        <ul className="border-t border-grid">
-          {data.incidents.map((incident) => {
-            const open = incident.status === "open";
-            const suspect = incident.suspects[0];
-            return (
-              <li key={incident.id} className="relative border-b border-grid py-4 pl-5 hover:bg-sheet">
-                <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${open ? "bg-alarm" : ""}`} />
-                <Link href={`/p/${project}/incidents/${incident.id}`} className="font-bold break-words after:absolute after:inset-0">
-                  {incident.error_type}
-                </Link>
-                <span className={`ml-3 text-sm ${open ? "font-bold text-alarm-ink" : "text-faded"}`}>
-                  {open ? "Open" : "Resolved"}
-                </span>
-                <p className="mt-0.5 text-sm text-faded">
-                  {formatMoment(Date.parse(incident.started_at), dataUpdatedAt)}, {plural(incident.error_count, "error")}
-                </p>
-                <p className="mt-0.5 text-sm break-words">
-                  {suspect ? `Most likely cause: ${suspect.title}` : "No recent change explains it"}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+          <ul className="divide-y divide-grid">
+            {data.incidents.map((incident) => {
+              const cause = incident.suspects[0];
+              return (
+                <li key={incident.id} className="relative flex items-center gap-4 px-5 py-4 hover:bg-paper">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <Link
+                        href={`/p/${project}/incidents/${incident.id}`}
+                        className="font-medium break-words after:absolute after:inset-0"
+                      >
+                        {incident.error_type}
+                      </Link>
+                      {incident.status === "open" ? (
+                        <Badge look="bad">Happening now</Badge>
+                      ) : (
+                        <Badge look="good">Over</Badge>
+                      )}
+                    </div>
+                    <p className="mt-1 text-sm break-words">
+                      {cause ? `Most likely caused by “${cause.title}”` : "No recent change explains it"}
+                    </p>
+                    <p className="mt-0.5 text-sm text-faded">
+                      {formatMoment(Date.parse(incident.started_at), dataUpdatedAt)},{" "}
+                      {plural(incident.error_count, "error")}
+                    </p>
+                  </div>
+                  <ChevronRight className="size-5 shrink-0 text-faded" aria-hidden="true" />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
     </>
   );
 }

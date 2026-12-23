@@ -1,21 +1,28 @@
 @import "tailwindcss";
-@import "@fontsource/b612/latin-400.css";
-@import "@fontsource/b612/latin-700.css";
+@import "@fontsource-variable/inter/index.css";
 
-/* The palette of a chart recorder: pale green paper, dark ink, and one pen per lane.
-   Orange is the colour of a real flight recorder. It is only used when something is wrong. */
+/* White cards on a very light grey page. One blue for things you can do, red only when
+   something is wrong, green when all is well. */
 @theme {
-  --font-sans: "B612", ui-sans-serif, system-ui, sans-serif;
-  --color-paper: #e1ebe6;
-  --color-sheet: #f3f8f5;
-  --color-grid: #b7cdc3;
-  --color-ink: #10292b;
-  --color-faded: #466063;
-  --color-commit: #1d4e9e;
-  --color-ci: #76520a;
-  --color-deploy: #0a6a55;
-  --color-alarm: #f04e00;
-  --color-alarm-ink: #b03800;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #f6f7f9;
+  --color-sheet: #ffffff;
+  --color-grid: #e3e6eb;
+  --color-ink: #161a23;
+  --color-faded: #5a6272;
+  --color-brand: #2f55d4;
+  --color-brand-dark: #2444ae;
+  --color-brand-soft: #eaeffd;
+  --color-commit: #2f55d4;
+  --color-commit-soft: #eaeffd;
+  --color-ci: #7a4fc4;
+  --color-ci-soft: #f2edfb;
+  --color-deploy: #0f7a55;
+  --color-deploy-soft: #e3f5ed;
+  --color-alarm: #e5484d;
+  --color-alarm-ink: #b4232a;
+  --color-alarm-soft: #fdeeee;
+  --shadow-card: 0 1px 2px rgb(22 26 35 / 0.05);
 }
 
 :root {
@@ -30,23 +37,11 @@ body {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-commit);
+  outline: 3px solid var(--color-brand);
   outline-offset: 2px;
 }
 
-@keyframes pen-draw {
-  from {
-    clip-path: inset(100% 0 0 0);
-  }
-}
-
-/* The error pen draws itself once when a burst first appears, upwards like the timeline. */
-.pen-burst {
-  animation: pen-draw 700ms ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pen-burst {
-    animation: none;
-  }
+/* Our own arrows replace the browser's. */
+summary::-webkit-details-marker {
+  display: none;
 }

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LoginButton } from "@/components/LoginButton";
 import { FailedMessage, WaitingMessage } from "@/components/ServerStates";
+import { button } from "@/components/ui/button";
+import { Card } from "@/components/ui/Card";
 import { useProject } from "@/hooks/useAccount";
 import { useProjectId } from "@/hooks/useProjectId";
 import { ApiError } from "@/services/api";
@@ -15,10 +17,10 @@ export function ProjectGate({ children }: { children: React.ReactNode }) {
   if (id === "demo")
     return (
       <>
-        <p className="border-l-4 border-ink bg-sheet px-4 py-2.5 text-sm">
-          This is the public demo.{" "}
-          <Link href="/" className="underline underline-offset-4">
-            Connect your own repository
+        <p className="mb-6 rounded-lg bg-brand-soft px-4 py-3 text-sm">
+          You’re looking at the public demo.{" "}
+          <Link href="/projects" className="font-medium text-brand hover:text-brand-dark">
+            Use it with your own repository
           </Link>
         </p>
         {children}
@@ -33,31 +35,31 @@ function PrivateProject({ id, children }: { id: string; children: React.ReactNod
   if (data)
     return (
       <>
-        <p className="text-sm break-words text-faded">
-          {data.name}
-          {data.private && ", private"}
-          {!data.connected && ". Blackbox no longer has access on GitHub, so nothing new is recorded."}
-        </p>
+        {!data.connected && (
+          <p className="mb-6 rounded-lg bg-alarm-soft px-4 py-3 text-sm">
+            Blackbox no longer has access to {data.name} on GitHub, so nothing new is recorded.
+          </p>
+        )}
         {children}
       </>
     );
   const status = error instanceof ApiError ? error.status : null;
   return (
-    <div className="pt-10">
+    <Card className="px-5 py-10 text-center">
       {status === 401 ? (
         <>
-          <h1 className="mb-2 text-2xl font-bold">Log in to see this repository</h1>
+          <h1 className="mb-2 text-xl font-semibold">Log in to see this repository</h1>
           <p className="mb-5 text-sm text-faded">Only people who can see it on GitHub can see it here.</p>
           <LoginButton next={pathname} />
         </>
       ) : status === 404 ? (
         <>
-          <h1 className="text-2xl font-bold">You can’t see this repository</h1>
-          <p className="mt-2 max-w-lg text-sm text-faded">
-            It doesn’t exist here, or your GitHub account doesn’t have access. If you were given access recently,
-            log out and in again.
+          <h1 className="text-xl font-semibold">You can’t see this repository</h1>
+          <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-faded">
+            It doesn’t exist here, or your GitHub account doesn’t have access. If you were given access
+            recently, log out and in again.
           </p>
-          <Link href="/projects" className="mt-3 inline-block py-2 underline underline-offset-4">
+          <Link href="/projects" className={`mt-5 ${button.secondary}`}>
             Your repositories
           </Link>
         </>
@@ -66,6 +68,6 @@ function PrivateProject({ id, children }: { id: string; children: React.ReactNod
       ) : (
         <WaitingMessage what="the repository" />
       )}
-    </div>
+    </Card>
   );
 }

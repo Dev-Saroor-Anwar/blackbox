@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { button } from "@/components/ui/button";
+import { Card, PageHeader } from "@/components/ui/Card";
+import { Disclosure } from "@/components/ui/Disclosure";
 import { useCreateKey, useProject } from "@/hooks/useAccount";
 import { useProjectId } from "@/hooks/useProjectId";
 
@@ -13,66 +16,88 @@ export function SetupView() {
   const key = createKey.data?.key;
   return (
     <>
-      <div className="pt-6 pb-4 sm:pt-10">
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Setup</h1>
-      </div>
-
-      <section className="mt-6 max-w-2xl">
-        <h2 className="text-xl font-bold">Commits, tests and deploys</h2>
-        <p className="mt-2 leading-relaxed">
-          These arrive from GitHub by themselves. Deploys appear if your host reports them to GitHub, as Vercel and
-          Render do.
-        </p>
-      </section>
-
-      <section className="mt-10 max-w-2xl">
-        <h2 className="text-xl font-bold">Errors</h2>
-        <p className="mt-2 leading-relaxed">
-          GitHub doesn’t know when your running app fails, so the app has to say so. It needs a key to do that.
-        </p>
-        {/* Hidden while a new key is on screen, so a stray click can't cancel it. */}
-        <div className={`mt-4 flex-wrap items-center gap-x-4 gap-y-2 ${key ? "hidden" : "flex"}`}>
-          <button
-            type="button"
-            onClick={() => createKey.mutate()}
-            disabled={createKey.isPending}
-            className="min-h-11 cursor-pointer bg-ink px-4 text-sm font-bold text-sheet hover:bg-ink/85 disabled:bg-faded"
-          >
-            {project?.has_key ? "Replace the key" : "Create a key"}
-          </button>
-          {project?.has_key && (
-            <p className="text-sm text-faded">A key exists. Replacing it stops the old one straight away.</p>
-          )}
-        </div>
-        {createKey.isError && (
-          <p role="alert" className="mt-3 text-sm font-bold text-alarm-ink">
-            The key couldn’t be created. Try again.
+      <PageHeader title="Setup">Three steps, so Blackbox notices when your app breaks.</PageHeader>
+      <ol className="space-y-4">
+        <Step number={1} title="Create a key">
+          <p className="text-sm leading-relaxed text-faded">
+            GitHub tells us about commits and deploys, but only your running app knows when it fails. The key
+            lets it report that.
           </p>
-        )}
-        {key && (
-          <div role="status" className="mt-4 bg-sheet px-4 py-4">
-            <p className="text-sm font-bold">Copy it now. It is shown only once.</p>
-            <CopyLine text={key} />
-            <p className="mt-2 text-sm text-faded">
-              Give it to your app as a setting named BLACKBOX_API_KEY. Never put it in your code.
-            </p>
+          {/* Hidden while a new key is on screen, so a stray click can't cancel it. */}
+          <div className={`mt-4 ${key ? "hidden" : ""}`}>
+            <button
+              type="button"
+              onClick={() => createKey.mutate()}
+              disabled={createKey.isPending}
+              className={project?.has_key ? button.secondary : button.primary}
+            >
+              {project?.has_key ? "Replace the key" : "Create a key"}
+            </button>
+            {project?.has_key && (
+              <p className="mt-2 text-sm text-faded">
+                You already have a key. Replacing it stops the old one straight away.
+              </p>
+            )}
           </div>
-        )}
-        <h3 className="mt-8 font-bold">Send an error</h3>
-        <p className="mt-1 leading-relaxed">
-          For a Python app, copy{" "}
-          <a href={EXAMPLE_FILE} className="underline underline-offset-4">
-            this ready-made file
-          </a>
-          . For anything else, send this when an error happens:
-        </p>
-        <pre className="mt-3 overflow-x-auto bg-ink px-4 py-4 text-sm leading-relaxed text-sheet">{EXAMPLE}</pre>
-        <p className="mt-3 text-sm leading-relaxed text-faded">
-          The first file must be the one that raised the error, with the same path as in the repository. That’s how
-          Blackbox connects an error to the commit that caused it.
-        </p>
-      </section>
+          {createKey.isError && (
+            <p role="alert" className="mt-3 text-sm font-medium text-alarm-ink">
+              The key couldn’t be created. Try again.
+            </p>
+          )}
+          {key && (
+            <div role="status" className="mt-4 rounded-lg bg-brand-soft px-4 py-4">
+              <p className="text-sm font-medium">Copy it now. It is shown only once.</p>
+              <CopyLine text={key} />
+            </div>
+          )}
+        </Step>
+        <Step number={2} title="Give the key to your app">
+          <p className="text-sm leading-relaxed text-faded">
+            Where your app is hosted, add a setting (environment variable) named{" "}
+            <strong>BLACKBOX_API_KEY</strong> with the key as its value. Never put the key in your code.
+          </p>
+        </Step>
+        <Step number={3} title="Report errors">
+          <p className="text-sm leading-relaxed text-faded">
+            For a Python app, copy{" "}
+            <a href={EXAMPLE_FILE} className="font-medium text-brand hover:text-brand-dark">
+              this ready-made file
+            </a>{" "}
+            and call it when an error happens.
+          </p>
+          <div className="mt-2">
+            <Disclosure label="I use another language">
+              <p className="text-sm leading-relaxed text-faded">
+                Send this request each time an error happens:
+              </p>
+              <pre className="mt-3 overflow-x-auto rounded-lg bg-ink px-4 py-4 text-xs leading-relaxed text-white">
+                {EXAMPLE}
+              </pre>
+              <p className="mt-3 text-sm leading-relaxed text-faded">
+                The first file must be the one that raised the error, with the same path as in the repository.
+                That’s how Blackbox finds the commit that caused it.
+              </p>
+            </Disclosure>
+          </div>
+        </Step>
+      </ol>
     </>
+  );
+}
+
+function Step({ number, title, children }: { number: number; title: string; children: React.ReactNode }) {
+  return (
+    <li>
+      <Card className="flex gap-4 px-5 py-5">
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-semibold text-brand">
+          {number}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="mb-1 font-semibold">{title}</h2>
+          {children}
+        </div>
+      </Card>
+    </li>
   );
 }
 
@@ -84,7 +109,7 @@ function CopyLine({ text }: { text: string }) {
       <button
         type="button"
         onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true))}
-        className="min-h-9 cursor-pointer border-2 border-ink px-3 text-sm"
+        className={button.secondary}
       >
         {copied ? "Copied" : "Copy"}
       </button>

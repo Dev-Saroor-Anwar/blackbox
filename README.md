@@ -85,7 +85,7 @@ blackbox/
 ├── shoplite/                the demo shop you can break on purpose
 └── frontend/
     ├── src/app/             pages (App Router)
-    ├── src/components/      shared UI, plus one folder per area (timeline/, incidents/)
+    ├── src/components/      shared UI, plus one folder per area (overview/, timeline/, incidents/, projects/, home/) and the building blocks in ui/
     ├── src/hooks/           data hooks (useTimeline, useIncidents)
     ├── src/services/        API calls (api.ts is the base client)
     ├── src/lib/             logic without UI (grouping events, dates)
@@ -231,6 +231,8 @@ GitHub only sends pushes to apps with the *Contents* permission, which would als
 - A deploy names only its newest commit, so earlier commits on the same branch count as shipped by it too. Otherwise the culprit could hide behind a harmless last commit.
 - What isn't known is said ("We don't know which files it changed") and scores low, instead of being guessed.
 - Suspects are worked out again on each check while the incident is open, so a webhook that arrives late still counts.
+
+**The website answers one question first: is everything all right?** The Overview shows that, then the next thing to do. Details stay closed until someone opens them, and an incident is split into its cause, its errors and its report. If an app can't report errors yet, the Overview says it isn't watching. It never says all is fine without being able to know.
 
 **The website groups events so people can read them.** A deploy's created, in-progress and success events become one line with how long it took. Errors of one type less than a minute apart become one line with a count. Values inside event payloads come from outside, so they are checked before use, and only `http(s)` addresses become links.
 

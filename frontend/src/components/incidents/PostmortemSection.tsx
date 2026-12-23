@@ -1,7 +1,12 @@
 "use client";
 
+import { ChevronRight, FileText } from "lucide-react";
 import Link from "next/link";
-import { FailedMessage } from "@/components/ServerStates";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { FailedMessage, WaitingMessage } from "@/components/ServerStates";
+import { button } from "@/components/ui/button";
+import { Card } from "@/components/ui/Card";
 import { usePostmortem } from "@/hooks/usePostmortem";
 import { useProjectId } from "@/hooks/useProjectId";
 import { type Block, parseReport, splitCitations } from "@/lib/report";
@@ -11,99 +16,125 @@ export function PostmortemSection({ incidentId }: { incidentId: string }) {
   const { report, write, writing, failed } = usePostmortem(incidentId);
 
   if (report.data === undefined) {
-    return report.isError ? (
-      <FailedMessage title="The report couldn’t be loaded" onRetry={() => report.refetch()} />
-    ) : (
-      <p role="status">Loading the report…</p>
+    return (
+      <Card>
+        {report.isError ? (
+          <FailedMessage title="The report couldn’t be loaded" onRetry={() => report.refetch()} />
+        ) : (
+          <WaitingMessage what="the report" />
+        )}
+      </Card>
     );
   }
-  return (
+  const action = (
     <>
-      {report.data ? (
-        <Report report={report.data} />
-      ) : (
-        <p className="max-w-xl text-sm leading-relaxed">
-          A postmortem explains what happened, what caused it and how to prevent it. Every statement names the
-          recorded facts behind it.
-        </p>
-      )}
-      {(!report.data || report.data.can_rewrite) && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <button
-            type="button"
-            onClick={write}
-            disabled={writing}
-            className="min-h-11 cursor-pointer bg-ink px-4 text-sm font-bold text-sheet hover:bg-ink/85 disabled:cursor-default disabled:bg-faded"
-          >
-            {writing ? "Writing the report…" : report.data ? "Write it again" : "Write the report"}
-          </button>
-          <p role="status" className="text-sm text-faded">
-            {writing
-              ? "This can take up to a minute."
-              : report.data?.while_open
-                ? "The incident is over now, so the report can be completed."
-                : report.data && "The AI may be available again."}
-          </p>
-        </div>
-      )}
+      <button type="button" onClick={write} disabled={writing} className={button.primary}>
+        {writing ? "Writing the report…" : report.data ? "Write it again" : "Write the report"}
+      </button>
+      <p role="status" className="mt-2 text-sm text-faded empty:hidden">
+        {writing
+          ? "This can take up to a minute."
+          : report.data?.while_open
+            ? "The incident is over now, so the report can be completed."
+            : report.data && "The AI may be available again."}
+      </p>
       {failed && (
-        <p role="alert" className="mt-3 text-sm font-bold text-alarm-ink">
+        <p role="alert" className="mt-3 text-sm font-medium text-alarm-ink">
           The report couldn’t be written because the server didn’t answer. Try again.
         </p>
       )}
+    </>
+  );
+  if (!report.data)
+    return (
+      <Card className="px-5 py-10 text-center">
+        <FileText className="mx-auto mb-3 size-8 text-brand" aria-hidden="true" />
+        <p className="font-medium">Get a report you can share</p>
+        <p className="mx-auto mt-1 mb-5 max-w-md text-sm leading-relaxed text-faded">
+          It explains what happened, what caused it and how to prevent it, using only what Blackbox recorded.
+        </p>
+        {action}
+      </Card>
+    );
+  return (
+    <>
+      <Report report={report.data} />
+      {report.data.can_rewrite && <div className="mt-4">{action}</div>}
     </>
   );
 }
 
 function Report({ report }: { report: Postmortem }) {
   const project = useProjectId();
+  // The facts are closed at first. Clicking a number in the text opens them and jumps there.
+  const [open, setOpen] = useState(false);
+  const facts = useRef<HTMLOListElement>(null);
+  function showFact(number: number) {
+    flushSync(() => setOpen(true));
+    const fact = facts.current?.children[number - 1] as HTMLElement | undefined;
+    fact?.scrollIntoView({ block: "center" });
+    fact?.focus();
+  }
   return (
-    <div className="bg-sheet px-4 py-6 sm:px-8 sm:py-8">
-      <div className="max-w-2xl">
-        {parseReport(report.markdown).map((block, index) => (
-          <ReportBlock key={index} block={block} />
-        ))}
+    <Card className="px-5 py-6 sm:px-8 sm:py-8">
+      {parseReport(report.markdown).map((block, index) => (
+        <ReportBlock key={index} block={block} onFact={showFact} />
+      ))}
+      <div className="mt-8 border-t border-grid pt-4">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="inline-flex min-h-8 cursor-pointer items-center gap-1 text-sm font-medium text-brand hover:text-brand-dark"
+        >
+          <ChevronRight
+            className={`size-4 transition-transform ${open ? "rotate-90" : ""}`}
+            aria-hidden="true"
+          />
+          The {report.sources.length} facts behind this report
+        </button>
+        {open && (
+          <ol ref={facts} className="mt-3 space-y-1 text-sm">
+            {report.sources.map((source) => (
+              <li key={source.number} tabIndex={-1} className="flex gap-3 rounded-lg p-2 focus:bg-brand-soft">
+                <span className="w-5 shrink-0 text-right font-semibold">{source.number}</span>
+                <span className="min-w-0 break-words">
+                  {source.text}{" "}
+                  {source.event_id && (
+                    <Link
+                      href={`/p/${project}/timeline#${source.event_id}`}
+                      className="font-medium whitespace-nowrap text-brand hover:text-brand-dark"
+                    >
+                      Show on the timeline
+                    </Link>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
-      <h4 id="facts" className="mt-8 border-t border-grid pt-5 text-sm font-bold">
-        The facts behind it
-      </h4>
-      <ol className="mt-2 max-w-2xl space-y-2 text-sm text-faded">
-        {report.sources.map((source) => (
-          <li key={source.number} id={`fact-${source.number}`} className="flex scroll-mt-6 gap-3 target:bg-grid/50">
-            <span className="w-5 shrink-0 text-right font-bold text-ink">{source.number}</span>
-            <span className="min-w-0 break-words">
-              {source.text}{" "}
-              {source.event_id && (
-                <Link
-                  href={`/p/${project}/timeline#${source.event_id}`}
-                  className="whitespace-nowrap text-ink underline decoration-grid decoration-2 underline-offset-4 hover:decoration-ink"
-                >
-                  Show on the timeline
-                </Link>
-              )}
-            </span>
-          </li>
-        ))}
-      </ol>
-      <p className="mt-6 max-w-2xl text-sm text-faded">
+      <p className="mt-4 text-sm leading-relaxed text-faded">
         {report.written_by === "ai"
-          ? `Written by Google Gemini (${report.model}) from these facts. Statements with no source, or with a number that isn’t in the facts, were removed automatically. Check the rest before you share it.`
+          ? `Written by Google Gemini (${report.model}). Statements with no source, or with a number that isn’t in the facts, were removed. Check the rest before you share it.`
           : "Filled in from a template, without AI."}
       </p>
-    </div>
+    </Card>
   );
 }
 
-function ReportBlock({ block }: { block: Block }) {
+type OnFact = (number: number) => void;
+
+function ReportBlock({ block, onFact }: { block: Block; onFact: OnFact }) {
   switch (block.kind) {
     case "title":
-      return <h3 className="text-2xl font-bold break-words">{block.text}</h3>;
+      return <h2 className="text-xl font-semibold break-words">{block.text}</h2>;
     case "heading":
-      return <h4 className="mt-6 font-bold">{block.text}</h4>;
+      return <h3 className="mt-6 font-semibold">{block.text}</h3>;
     case "paragraph":
       return (
         <p className="mt-1.5 leading-relaxed break-words">
-          <Cited text={block.text} />
+          <Cited text={block.text} onFact={onFact} />
         </p>
       );
     case "list":
@@ -111,7 +142,7 @@ function ReportBlock({ block }: { block: Block }) {
         <ul className="mt-1.5 list-disc space-y-1.5 pl-5 leading-relaxed marker:text-faded">
           {block.items.map((item) => (
             <li key={item} className="break-words">
-              <Cited text={item} />
+              <Cited text={item} onFact={onFact} />
             </li>
           ))}
         </ul>
@@ -119,20 +150,21 @@ function ReportBlock({ block }: { block: Block }) {
   }
 }
 
-/** Text with its source numbers as small links to the facts below. */
-function Cited({ text }: { text: string }) {
+/** Text with its source numbers as small buttons that show the fact. */
+function Cited({ text, onFact }: { text: string; onFact: OnFact }) {
   return splitCitations(text).map((part, index) =>
     typeof part === "string" ? (
       part
     ) : (
-      <a
+      <button
         key={index}
-        href={`#fact-${part}`}
+        type="button"
+        onClick={() => onFact(part)}
         aria-label={`Fact ${part}`}
-        className="ml-0.5 rounded-sm bg-grid/50 px-1 align-super text-[0.65rem] leading-none font-bold hover:bg-grid"
+        className="ml-1 cursor-pointer rounded bg-brand-soft px-1.5 align-super text-[0.65rem] leading-4 font-semibold text-brand hover:bg-brand hover:text-white"
       >
         {part}
-      </a>
+      </button>
     ),
   );
 }
