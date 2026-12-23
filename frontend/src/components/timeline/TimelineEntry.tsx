@@ -4,7 +4,16 @@ import { formatClock, formatDuration, formatRate, plural } from "@/lib/time";
 import type { Entry } from "@/lib/timeline";
 import { RecorderStrip } from "./RecorderStrip";
 
-export function TimelineEntry({ entry, marked = false }: { entry: Entry; marked?: boolean }) {
+/** Without a `project` it's an example, so an incident has no page to link to. */
+export function TimelineEntry({
+  entry,
+  project,
+  marked = false,
+}: {
+  entry: Entry;
+  project?: string;
+  marked?: boolean;
+}) {
   return (
     <li id={entry.id} aria-current={marked || undefined} className="flex scroll-mt-24 gap-3 sm:gap-6">
       <time
@@ -16,13 +25,13 @@ export function TimelineEntry({ entry, marked = false }: { entry: Entry; marked?
       <RecorderStrip entry={entry} />
       <div className={`min-w-0 flex-1 py-3.5 ${marked ? "-mx-3 bg-sheet px-3" : ""}`}>
         <span className="text-xs text-faded sm:hidden">{formatClock(entry.time)}</span>
-        <EntryBody entry={entry} />
+        <EntryBody entry={entry} project={project} />
       </div>
     </li>
   );
 }
 
-function EntryBody({ entry }: { entry: Entry }) {
+function EntryBody({ entry, project }: { entry: Entry; project?: string }) {
   switch (entry.kind) {
     case "commit":
       return (
@@ -103,12 +112,14 @@ function EntryBody({ entry }: { entry: Entry }) {
               "No recent change explains it."
             )}
           </p>
-          <Link
-            href={`/incidents/${incident.id}`}
-            className="mt-1 inline-block py-1.5 text-sm font-bold underline decoration-2 underline-offset-4"
-          >
-            See the evidence
-          </Link>
+          {project && (
+            <Link
+              href={`/p/${project}/incidents/${incident.id}`}
+              className="mt-1 inline-block py-1.5 text-sm font-bold underline decoration-2 underline-offset-4"
+            >
+              See the evidence
+            </Link>
+          )}
         </div>
       );
     }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FailedMessage } from "@/components/ServerStates";
 import { usePostmortem } from "@/hooks/usePostmortem";
+import { useProjectId } from "@/hooks/useProjectId";
 import { type Block, parseReport, splitCitations } from "@/lib/report";
 import type { Postmortem } from "@/services/api";
 
@@ -55,6 +56,7 @@ export function PostmortemSection({ incidentId }: { incidentId: string }) {
 }
 
 function Report({ report }: { report: Postmortem }) {
+  const project = useProjectId();
   return (
     <div className="bg-sheet px-4 py-6 sm:px-8 sm:py-8">
       <div className="max-w-2xl">
@@ -73,7 +75,7 @@ function Report({ report }: { report: Postmortem }) {
               {source.text}{" "}
               {source.event_id && (
                 <Link
-                  href={`/timeline#${source.event_id}`}
+                  href={`/p/${project}/timeline#${source.event_id}`}
                   className="whitespace-nowrap text-ink underline decoration-grid decoration-2 underline-offset-4 hover:decoration-ink"
                 >
                   Show on the timeline

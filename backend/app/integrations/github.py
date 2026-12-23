@@ -148,3 +148,41 @@ _HANDLERS = {
     "deployment_status": _deployment_status,
 }
 SUPPORTED_EVENTS = sorted(_HANDLERS)
+
+
+# --- GitHub App -------------------------------------------------------------------------
+
+
+def repo_of(payload: dict[str, Any]) -> dict[str, Any]:
+    """The repository an app webhook is about, as arguments for services.projects.Repo."""
+    return _repo_args(payload["repository"], int(payload["installation"]["id"]))
+
+
+def installation_change(
+    event_name: str, payload: dict[str, Any]
+) -> tuple[int, list[dict[str, Any]], list[int], bool] | None:
+    """(installation, repositories added, repository ids removed, everything removed?)
+
+    None for changes that don't affect which repositories we can see.
+    """
+    installation_id = int(payload["installation"]["id"])
+    action = payload.get("action")
+    if event_name == "installation_repositories":
+        added = [_repo_args(r, installation_id) for r in payload.get("repositories_added", [])]
+        removed = [int(r["id"]) for r in payload.get("repositories_removed", [])]
+        return installation_id, added, removed, False
+    if action in ("created", "unsuspend"):
+        repos = [_repo_args(r, installation_id) for r in payload.get("repositories") or []]
+        return installation_id, repos, [], False
+    if action in ("deleted", "suspend"):
+        return installation_id, [], [], True
+    return None
+
+
+def _repo_args(repo: dict[str, Any], installation_id: int) -> dict[str, Any]:
+    return {
+        "github_repo_id": int(repo["id"]),
+        "name": str(repo["full_name"]),
+        "private": bool(repo["private"]),
+        "installation_id": installation_id,
+    }

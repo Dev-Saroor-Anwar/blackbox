@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, useMemo } from "react";
 import { useAddressTarget } from "@/hooks/useAddressTarget";
 import { useIncidents } from "@/hooks/useIncidents";
+import { useProjectId } from "@/hooks/useProjectId";
 import { useTimeline } from "@/hooks/useTimeline";
 import { formatClock, formatDuration } from "@/lib/time";
 import { buildEntries, groupByDay, type Lane, LANES } from "@/lib/timeline";
@@ -17,8 +18,9 @@ import { TimelineEmpty, TimelineFailed, TimelineFilteredOut, TimelineWaiting } f
 const QUIET_MS = 60 * 60 * 1000;
 
 export function TimelineView() {
-  const timeline = useTimeline();
-  const incidents = useIncidents();
+  const project = useProjectId();
+  const timeline = useTimeline(project);
+  const incidents = useIncidents(project);
   const pathname = usePathname();
   const params = useSearchParams();
 
@@ -83,7 +85,7 @@ export function TimelineView() {
           <TimelineWaiting />
         )
       ) : entries.length === 0 ? (
-        <TimelineEmpty />
+        <TimelineEmpty project={project} />
       ) : days.length === 0 ? (
         <TimelineFilteredOut onShowAll={() => setHidden(new Set())} />
       ) : (
@@ -107,7 +109,7 @@ export function TimelineView() {
                         <span className="py-4">Quiet for {formatDuration(quiet)}</span>
                       </li>
                     )}
-                    <TimelineEntry entry={entry} marked={entry.id === target} />
+                    <TimelineEntry entry={entry} project={project} marked={entry.id === target} />
                   </Fragment>
                 );
               })}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FailedMessage, WaitingMessage } from "@/components/ServerStates";
 import { RecorderStrip } from "./RecorderStrip";
 
@@ -38,13 +39,21 @@ export function TimelineFailed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-export function TimelineEmpty() {
+export function TimelineEmpty({ project }: { project: string }) {
   return (
     <BlankStrip>
       <p className="font-bold">Nothing recorded yet</p>
       <p className="mt-1 text-sm text-faded">
-        Push a commit to a connected repository, and it appears here within a few seconds.
+        Push a commit to the repository, and it appears here within a few seconds.
       </p>
+      {project !== "demo" && (
+        <Link
+          href={`/p/${project}/setup`}
+          className="mt-3 inline-block py-2 text-sm underline decoration-grid decoration-2 underline-offset-4 hover:decoration-ink"
+        >
+          Set up error reporting
+        </Link>
+      )}
     </BlankStrip>
   );
 }

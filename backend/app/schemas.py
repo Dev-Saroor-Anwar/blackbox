@@ -100,6 +100,40 @@ class Source(BaseModel):
     event_id: uuid.UUID | None
 
 
+class UserOut(BaseModel):
+    login: str
+    avatar_url: str | None
+
+
+class MeOut(BaseModel):
+    # Null for visitors who aren't logged in.
+    user: UserOut | None
+    # False if this server has no GitHub App set up.
+    login_enabled: bool
+
+
+class ProjectOut(BaseModel):
+    # "demo", or the project's id.
+    id: str
+    name: str
+    private: bool
+    # Is our GitHub App still installed on the repository?
+    connected: bool
+    has_key: bool
+    last_event_at: datetime | None
+
+
+class ProjectsOut(BaseModel):
+    projects: list[ProjectOut]
+    # Where to choose which repositories Blackbox can see.
+    install_url: str | None
+
+
+class ApiKeyOut(BaseModel):
+    # Shown once. Only its hash is stored.
+    key: str
+
+
 class PostmortemOut(BaseModel):
     markdown: str
     sources: list[Source]

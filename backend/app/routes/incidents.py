@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from redis.exceptions import RedisError
 from rq import Queue
 
-from app.deps import DbSession
+from app.deps import CurrentUser, DbSession, FoundProject
 from app.models import Incident
 from app.queue import get_queue
 from app.schemas import (
@@ -19,20 +19,24 @@ from app.schemas import (
 )
 from app.services import incidents as service
 from app.services import postmortems
+from app.services.projects import can_see
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
 
 
 @router.get("", response_model=IncidentsOut)
-def list_incidents(db: DbSession, limit: Annotated[int, Query(ge=1, le=200)] = 50) -> IncidentsOut:
-    """Incidents, newest first."""
-    found = [IncidentOut.model_validate(i) for i in service.list_incidents(db, limit)]
+def list_incidents(
+    db: DbSession, project: FoundProject, limit: Annotated[int, Query(ge=1, le=200)] = 50
+) -> IncidentsOut:
+    """A project's incidents, newest first. Without ?project= it's the public demo."""
+    found = [IncidentOut.model_validate(i) for i in service.list_incidents(db, project.id, limit)]
     return IncidentsOut(incidents=found, count=len(found))
 
 
-def find_incident(incident_id: uuid.UUID, db: DbSession) -> Incident:
+def find_incident(incident_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Incident:
     incident = service.get_incident(db, incident_id)
-    if incident is None:
+    # The same answer whether it doesn't exist or isn't yours, so ids can't be probed.
+    if incident is None or not can_see(db, user, incident.project_id):
         raise HTTPException(404, "No such incident")
     return incident
 

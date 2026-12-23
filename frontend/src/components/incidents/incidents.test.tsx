@@ -8,7 +8,7 @@ import { renderWithProviders } from "@/test/render";
 import { IncidentList } from "./IncidentList";
 import { IncidentView } from "./IncidentView";
 
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: "incident-1" }) }));
+vi.mock("next/navigation", () => ({ useParams: () => ({ project: "demo", id: "incident-1" }) }));
 
 it("shows the cause, the reasons, the chart and an example error", async () => {
   renderWithProviders(<IncidentView />);
@@ -42,7 +42,7 @@ it.each([404, 422])("explains an unknown incident (%i)", async (status) => {
 
 it("lists incidents with their state and likely cause", async () => {
   renderWithProviders(<IncidentList />);
-  expect(await screen.findByRole("link", { name: "PaymentTimeout" })).toHaveAttribute("href", "/incidents/incident-1");
+  expect(await screen.findByRole("link", { name: "PaymentTimeout" })).toHaveAttribute("href", "/p/demo/incidents/incident-1");
   expect(screen.getByText("Open")).toBeVisible();
   expect(screen.getByText("Most likely cause: Reduce payment timeout")).toBeVisible();
 });
@@ -59,7 +59,7 @@ it("writes a report and links each statement to its fact", async () => {
 
   expect(await screen.findByText(/Payments failed 40 times/)).toBeVisible();
   expect(screen.getByRole("link", { name: "Fact 1" })).toHaveAttribute("href", "#fact-1");
-  expect(screen.getByRole("link", { name: "Show on the timeline" })).toHaveAttribute("href", "/timeline#event-first");
+  expect(screen.getByRole("link", { name: "Show on the timeline" })).toHaveAttribute("href", "/p/demo/timeline#event-first");
   expect(screen.getByText(/Written by Google Gemini/)).toBeVisible();
   expect(screen.queryByRole("button", { name: /Write/ })).not.toBeInTheDocument();
 });

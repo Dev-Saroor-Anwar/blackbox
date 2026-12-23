@@ -3,17 +3,21 @@ and its arguments are stored in Redis between the API putting it there and the w
 picking it up."""
 
 import logging
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from redis.exceptions import RedisError
 from rq import Queue
+from sqlalchemy.orm import Session
 
 from app.db import SessionLocal
+from app.models import DEMO_PROJECT_ID
 from app.queue import get_queue
 from app.schemas import EventIn
 from app.services.events import ingest_event
 from app.services.incidents import detect_spikes
+from app.services.projects import Repo, connect_repo, disconnect_installation, disconnect_repos
 
 logger = logging.getLogger(__name__)
 
@@ -22,12 +26,35 @@ CHECK_WAITING_KEY = "blackbox:incident-check-waiting"
 
 
 def save_events(events: list[dict[str, Any]]) -> dict[str, int]:
-    """Save a batch of already-converted events. Safe to run twice: repeats are skipped."""
-    created = 0
+    """Save already-converted events of the demo. Safe to run twice: repeats are skipped."""
     with SessionLocal() as db:
-        for raw in events:
-            _, was_created = ingest_event(db, EventIn.model_validate(raw))
-            created += was_created
+        return _save(db, DEMO_PROJECT_ID, events)
+
+
+def save_repo_events(repo: dict[str, Any], events: list[dict[str, Any]]) -> dict[str, int]:
+    """Save events that our GitHub App received from someone's repository."""
+    with SessionLocal() as db:
+        return _save(db, connect_repo(db, Repo(**repo)), events)
+
+
+def update_installation(
+    installation_id: int, added: list[dict[str, Any]], removed: list[int], deleted: bool
+) -> None:
+    """Someone installed our GitHub App, changed its repositories, or removed it."""
+    with SessionLocal() as db:
+        for repo in added:
+            connect_repo(db, Repo(**repo))
+        if removed:
+            disconnect_repos(db, installation_id, removed)
+        if deleted:
+            disconnect_installation(db, installation_id)
+
+
+def _save(db: Session, project_id: uuid.UUID, events: list[dict[str, Any]]) -> dict[str, int]:
+    created = 0
+    for raw in events:
+        _, was_created = ingest_event(db, project_id, EventIn.model_validate(raw))
+        created += was_created
     return {"received": len(events), "created": created}
 
 

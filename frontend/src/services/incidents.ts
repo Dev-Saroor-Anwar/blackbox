@@ -1,8 +1,11 @@
 import type { components } from "@/types/api";
 import { apiGet } from "./api";
 
-export function fetchIncidents(signal?: AbortSignal) {
-  return apiGet<components["schemas"]["IncidentsOut"]>("/incidents", signal);
+export function fetchIncidents(project: string, signal?: AbortSignal) {
+  return apiGet<components["schemas"]["IncidentsOut"]>(
+    `/incidents?project=${encodeURIComponent(project)}`,
+    signal,
+  );
 }
 
 export function fetchIncident(id: string, signal?: AbortSignal) {

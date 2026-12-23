@@ -10,6 +10,7 @@ import uuid
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import NamedTuple
 
 from sqlalchemy import Integer, cast, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -26,6 +27,13 @@ MIN_ERRORS = 5
 # An incident ends after this long without errors. Until then new errors join it, so an
 # outage that stutters is one incident instead of many.
 QUIET_PERIOD = timedelta(minutes=5)
+
+
+class ErrorKind(NamedTuple):
+    """Errors are only ever counted together within one project."""
+
+    project_id: uuid.UUID
+    error_type: str
 
 
 @dataclass(frozen=True)
@@ -53,14 +61,19 @@ def detect_spikes(db: Session, now: datetime) -> dict[str, int]:
     """Update open incidents, resolve finished ones, open new ones and find their suspects."""
     _refresh_open_incidents(db, now)
 
-    open_types = set(db.scalars(select(Incident.error_type).where(Incident.status == "open")))
+    already_open = {
+        ErrorKind(*row)
+        for row in db.execute(
+            select(Incident.project_id, Incident.error_type).where(Incident.status == "open")
+        )
+    }
     opened = 0
-    for error_type, per_minute in _count_by_minute(db, now).items():
-        if per_minute[0] == 0 or error_type in open_types:
+    for kind, per_minute in _count_by_minute(db, now).items():
+        if per_minute[0] == 0 or kind in already_open:
             continue
-        verdict = judge(per_minute[0], _normal_minutes(db, error_type, per_minute, now))
+        verdict = judge(per_minute[0], _normal_minutes(db, kind, per_minute, now))
         if verdict.is_spike:
-            opened += _open_incident(db, error_type, verdict, now)
+            opened += _open_incident(db, kind, verdict, now)
 
     still_open = db.scalars(select(Incident).where(Incident.status == "open")).all()
     for incident in still_open:
@@ -69,9 +82,14 @@ def detect_spikes(db: Session, now: datetime) -> dict[str, int]:
     return {"opened": opened, "open": len(still_open)}
 
 
-def list_incidents(db: Session, limit: int = 50) -> list[Incident]:
+def list_incidents(db: Session, project_id: uuid.UUID, limit: int = 50) -> list[Incident]:
     """Newest first."""
-    stmt = select(Incident).order_by(Incident.started_at.desc(), Incident.id).limit(limit)
+    stmt = (
+        select(Incident)
+        .where(Incident.project_id == project_id)
+        .order_by(Incident.started_at.desc(), Incident.id)
+        .limit(limit)
+    )
     return list(db.scalars(stmt))
 
 
@@ -102,9 +120,7 @@ def errors_around(
     )
     counts = dict(
         db.execute(
-            select(index, func.count())
-            .where(*_errors(incident.error_type, start, end))
-            .group_by(index)
+            select(index, func.count()).where(*_errors(_kind(incident), start, end)).group_by(index)
         ).all()
     )
     buckets = max(1, math.ceil((end - start) / (size * MINUTE)))
@@ -112,18 +128,23 @@ def errors_around(
     buckets = max(buckets, max(counts, default=0) + 1)
     first = db.scalars(
         select(Event)
-        .where(*_errors(incident.error_type, incident.started_at, end))
+        .where(*_errors(_kind(incident), incident.started_at, end))
         .order_by(Event.occurred_at, Event.received_at)
         .limit(1)
     ).first()
     return size, [(start + i * size * MINUTE, counts.get(i, 0)) for i in range(buckets)], first
 
 
-def _errors(error_type: str, start: datetime, end: datetime):
-    """Filters for errors of one type, from start to end (both included)."""
+def _kind(incident: Incident) -> ErrorKind:
+    return ErrorKind(incident.project_id, incident.error_type)
+
+
+def _errors(kind: ErrorKind, start: datetime, end: datetime):
+    """Filters for errors of one kind, from start to end (both included)."""
     return (
+        Event.project_id == kind.project_id,
         Event.source == "error",
-        Event.type == error_type,
+        Event.type == kind.error_type,
         Event.occurred_at >= start,
         Event.occurred_at <= end,
     )
@@ -133,7 +154,7 @@ def _refresh_open_incidents(db: Session, now: datetime) -> None:
     for incident in db.scalars(select(Incident).where(Incident.status == "open")):
         count, last = db.execute(
             select(func.count(), func.max(Event.occurred_at)).where(
-                *_errors(incident.error_type, incident.started_at, now)
+                *_errors(_kind(incident), incident.started_at, now)
             )
         ).one()
         if last is not None:
@@ -143,26 +164,26 @@ def _refresh_open_incidents(db: Session, now: datetime) -> None:
     db.flush()
 
 
-def _count_by_minute(db: Session, now: datetime) -> dict[str, list[int]]:
-    """{error type: counts}, where counts[0] is the last 60 s, counts[1] the 60 s before..."""
+def _count_by_minute(db: Session, now: datetime) -> dict[ErrorKind, list[int]]:
+    """{kind of error: counts}, where counts[0] is the last 60 s, counts[1] the 60 s before..."""
     minutes_ago = cast(func.floor(func.extract("epoch", now - Event.occurred_at) / 60), Integer)
     rows = db.execute(
-        select(Event.type, minutes_ago, func.count())
+        select(Event.project_id, Event.type, minutes_ago, func.count())
         .where(
             Event.source == "error",
             Event.occurred_at > now - (BASELINE_MINUTES + 1) * MINUTE,
             Event.occurred_at <= now,
         )
-        .group_by(Event.type, minutes_ago)
+        .group_by(Event.project_id, Event.type, minutes_ago)
     )
-    counts: dict[str, list[int]] = defaultdict(lambda: [0] * (BASELINE_MINUTES + 1))
-    for error_type, ago, count in rows:
-        counts[error_type][ago] = count
+    counts: dict[ErrorKind, list[int]] = defaultdict(lambda: [0] * (BASELINE_MINUTES + 1))
+    for project_id, error_type, ago, count in rows:
+        counts[ErrorKind(project_id, error_type)][ago] = count
     return counts
 
 
 def _normal_minutes(
-    db: Session, error_type: str, per_minute: list[int], now: datetime
+    db: Session, kind: ErrorKind, per_minute: list[int], now: datetime
 ) -> list[int]:
     """The past hour without earlier incidents.
 
@@ -170,7 +191,8 @@ def _normal_minutes(
     """
     past = db.execute(
         select(Incident.started_at, Incident.last_error_at).where(
-            Incident.error_type == error_type,
+            Incident.project_id == kind.project_id,
+            Incident.error_type == kind.error_type,
             Incident.last_error_at >= now - (BASELINE_MINUTES + 1) * MINUTE,
         )
     ).all()
@@ -182,10 +204,10 @@ def _normal_minutes(
     return [per_minute[ago] for ago in range(1, BASELINE_MINUTES + 1) if not in_incident(ago)]
 
 
-def _open_incident(db: Session, error_type: str, verdict: Verdict, now: datetime) -> int:
+def _open_incident(db: Session, kind: ErrorKind, verdict: Verdict, now: datetime) -> int:
     count, first, last = db.execute(
         select(func.count(), func.min(Event.occurred_at), func.max(Event.occurred_at)).where(
-            *_errors(error_type, now - MINUTE, now)
+            *_errors(kind, now - MINUTE, now)
         )
     ).one()
     stmt = (
@@ -193,7 +215,8 @@ def _open_incident(db: Session, error_type: str, verdict: Verdict, now: datetime
         .values(
             id=uuid.uuid4(),
             status="open",
-            error_type=error_type,
+            project_id=kind.project_id,
+            error_type=kind.error_type,
             started_at=first,
             last_error_at=last,
             detected_at=now,

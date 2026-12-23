@@ -20,7 +20,12 @@ const nextConfig: NextConfig = {
     return [{ source: "/api/:path*", destination: `${apiUrl}/:path*` }];
   },
   async redirects() {
-    return [{ source: "/", destination: "/timeline", permanent: false }];
+    // Addresses from before Blackbox had more than one project.
+    return [
+      { source: "/timeline", destination: "/p/demo/timeline", permanent: false },
+      { source: "/incidents/:path*", destination: "/p/demo/incidents/:path*", permanent: false },
+      { source: "/p/:project", destination: "/p/:project/timeline", permanent: false },
+    ];
   },
 };
 

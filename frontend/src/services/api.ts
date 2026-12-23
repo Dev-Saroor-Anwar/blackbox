@@ -8,6 +8,8 @@ export type IncidentErrors = components["schemas"]["IncidentErrorsOut"];
 
 export type Postmortem = components["schemas"]["PostmortemOut"];
 
+export type Project = components["schemas"]["ProjectOut"];
+
 export class ApiError extends Error {
   constructor(readonly status: number) {
     super(`The API answered with status ${status}`);
@@ -19,7 +21,7 @@ export class ApiError extends Error {
 async function request<T>(path: string, init: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, { ...init, headers: { Accept: "application/json" } });
   if (!response.ok) throw new ApiError(response.status);
-  return (await response.json()) as T;
+  return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
 export const apiGet = <T>(path: string, signal?: AbortSignal) => request<T>(path, { signal });

@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { FailedMessage, WaitingMessage } from "@/components/ServerStates";
 import { useIncidents } from "@/hooks/useIncidents";
+import { useProjectId } from "@/hooks/useProjectId";
 import { formatMoment, plural } from "@/lib/time";
 
 export function IncidentList() {
-  const { data, isError, refetch, dataUpdatedAt } = useIncidents();
+  const project = useProjectId();
+  const { data, isError, refetch, dataUpdatedAt } = useIncidents(project);
   return (
     <>
       <div className="pt-6 pb-8 sm:pt-10">
@@ -36,7 +38,7 @@ export function IncidentList() {
             return (
               <li key={incident.id} className="relative border-b border-grid py-4 pl-5 hover:bg-sheet">
                 <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${open ? "bg-alarm" : ""}`} />
-                <Link href={`/incidents/${incident.id}`} className="font-bold break-words after:absolute after:inset-0">
+                <Link href={`/p/${project}/incidents/${incident.id}`} className="font-bold break-words after:absolute after:inset-0">
                   {incident.error_type}
                 </Link>
                 <span className={`ml-3 text-sm ${open ? "font-bold text-alarm-ink" : "text-faded"}`}>

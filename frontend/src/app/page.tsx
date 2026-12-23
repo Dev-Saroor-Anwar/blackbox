@@ -1,0 +1,10 @@
+import { AppShell } from "@/components/AppShell";
+import { Home } from "@/components/home/Home";
+
+export default function HomePage() {
+  return (
+    <AppShell>
+      <Home />
+    </AppShell>
+  );
+}

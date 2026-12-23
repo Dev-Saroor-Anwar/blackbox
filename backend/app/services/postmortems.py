@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.integrations import gemini
-from app.models import Event, Incident, Postmortem
+from app.models import Event, Incident, Postmortem, Project
 from app.schemas import PostmortemOut, Source, Suspect
 
 logger = logging.getLogger(__name__)
@@ -78,18 +78,21 @@ def get_postmortem(db: Session, incident: Incident) -> PostmortemOut | None:
         model=found.model,
         while_open=found.while_open,
         created_at=found.created_at,
-        can_rewrite=_can_rewrite(found, incident),
+        can_rewrite=_can_rewrite(found, incident, _may_use_ai(db, incident)),
     )
 
 
 def write_postmortem(db: Session, incident: Incident, now: datetime) -> PostmortemOut:
     facts = collect_facts(db, incident)
     still_open = incident.status == "open"
+    use_ai = _may_use_ai(db, incident)
     # Don't hold a database connection while the AI is thinking.
     db.commit()
 
     written_by, model = "ai", get_settings().gemini_model
     try:
+        if not use_ai:
+            raise gemini.GeminiError("no key, or a private repository")
         report = check_report(
             gemini.ask(INSTRUCTIONS, "\n".join(f"[{f.number}] {f.text}" for f in facts), Report),
             facts,
@@ -117,9 +120,16 @@ def write_postmortem(db: Session, incident: Incident, now: datetime) -> Postmort
     return result
 
 
-def _can_rewrite(postmortem: Postmortem, incident: Incident) -> bool:
+def _may_use_ai(db: Session, incident: Incident) -> bool:
+    """On Gemini's free plan Google may learn from what it is sent, so private repositories
+    always get the template."""
+    project = db.get_one(Project, incident.project_id)
+    return bool(get_settings().gemini_api_key) and not project.private
+
+
+def _can_rewrite(postmortem: Postmortem, incident: Incident, may_use_ai: bool) -> bool:
     over_now = postmortem.while_open and incident.status == "resolved"
-    could_use_ai = postmortem.written_by == "template" and bool(get_settings().gemini_api_key)
+    could_use_ai = postmortem.written_by == "template" and may_use_ai
     return over_now or could_use_ai
 
 
@@ -141,6 +151,7 @@ def collect_facts(db: Session, incident: Incident) -> list[Fact]:
     first = db.scalars(
         select(Event)
         .where(
+            Event.project_id == incident.project_id,
             Event.source == "error",
             Event.type == incident.error_type,
             Event.occurred_at >= incident.started_at,
@@ -213,6 +224,7 @@ def _next_deploy(
     """The deploy closest to the last error, if it isn't a suspect: probably the fix."""
     deploys = db.scalars(
         select(Event).where(
+            Event.project_id == incident.project_id,
             Event.source == "deploy",
             Event.type == "deploy_success",
             Event.occurred_at > incident.started_at,
@@ -225,7 +237,11 @@ def _next_deploy(
     deploy = min(deploys, key=lambda d: abs(d.occurred_at - incident.last_error_at))
     sha = str(deploy.payload.get("sha") or "unknown")
     commit = db.scalars(
-        select(Event).where(Event.source == "github", Event.external_id == sha)
+        select(Event).where(
+            Event.project_id == incident.project_id,
+            Event.source == "github",
+            Event.external_id == sha,
+        )
     ).first()
     message = commit.payload.get("message") if commit else None
     title = f", {_quote(message.splitlines()[0])}," if isinstance(message, str) and message else ""

@@ -2,10 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchIncident, fetchIncidentErrors, fetchIncidents } from "@/services/incidents";
 import { REFRESH_MS } from "./useTimeline";
 
-export function useIncidents() {
+export function useIncidents(project: string) {
   return useQuery({
-    queryKey: ["incidents"],
-    queryFn: ({ signal }) => fetchIncidents(signal),
+    queryKey: ["incidents", "of", project],
+    queryFn: ({ signal }) => fetchIncidents(project, signal),
     refetchInterval: REFRESH_MS,
   });
 }

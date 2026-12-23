@@ -1,4 +1,4 @@
-import type { Incident, IncidentErrors, Postmortem, TimelineEvent } from "@/services/api";
+import type { Incident, IncidentErrors, Postmortem, Project, TimelineEvent } from "@/services/api";
 
 let next = 0;
 
@@ -90,6 +90,18 @@ export function makePostmortem(overrides: Partial<Postmortem> = {}): Postmortem 
     while_open: false,
     created_at: "2026-12-22T10:07:00Z",
     can_rewrite: false,
+    ...overrides,
+  };
+}
+
+export function makeProject(overrides: Partial<Project> = {}): Project {
+  return {
+    id: "project-1",
+    name: "riya/shop",
+    private: true,
+    connected: true,
+    has_key: false,
+    last_event_at: null,
     ...overrides,
   };
 }

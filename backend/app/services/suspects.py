@@ -58,7 +58,7 @@ class Change:
 def find_suspects(db: Session, incident: Incident) -> list[Suspect]:
     """The likeliest causes of an incident, best match first."""
     evidence = _read_evidence(db, incident)
-    changes, deploys_known = _recent_changes(db, incident.started_at)
+    changes, deploys_known = _recent_changes(db, incident)
     suspects = [_score(c, evidence, incident.started_at, deploys_known) for c in changes]
     suspects = [s for s in suspects if s.score >= MIN_SCORE]
     suspects.sort(key=lambda s: (-s.score, str(s.event_id)))
@@ -72,6 +72,7 @@ def _read_evidence(db: Session, incident: Incident) -> ErrorEvidence:
     payloads = db.scalars(
         select(Event.payload)
         .where(
+            Event.project_id == incident.project_id,
             Event.source == "error",
             Event.type == incident.error_type,
             Event.occurred_at >= incident.started_at,
@@ -90,11 +91,13 @@ def _read_evidence(db: Session, incident: Incident) -> ErrorEvidence:
     return evidence
 
 
-def _recent_changes(db: Session, started_at: datetime) -> tuple[list[Change], bool]:
+def _recent_changes(db: Session, incident: Incident) -> tuple[list[Change], bool]:
     """Changes that went live in the window, and whether this team reports deploys at all."""
+    started_at = incident.started_at
     events = db.scalars(
         select(Event)
         .where(
+            Event.project_id == incident.project_id,
             Event.occurred_at >= started_at - HISTORY,
             Event.occurred_at <= started_at + DEPLOY_GRACE,
             Event.type.in_(["commit", "deploy_success"]),
@@ -108,7 +111,11 @@ def _recent_changes(db: Session, started_at: datetime) -> tuple[list[Change], bo
     # A deploy can ship a commit older than our history, so look those up by SHA.
     missing = {d.payload.get("sha") for d in deploys} - commits.keys() - {None}
     if missing:
-        older = select(Event).where(Event.source == "github", Event.external_id.in_(missing))
+        older = select(Event).where(
+            Event.project_id == incident.project_id,
+            Event.source == "github",
+            Event.external_id.in_(missing),
+        )
         commits.update({e.external_id: e for e in db.scalars(older)})
 
     changes = [Change(c, _deploy_of(c, deploys, commits)) for c in commits.values()]

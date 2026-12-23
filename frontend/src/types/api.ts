@@ -21,6 +21,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Me
+         * @description Who is logged in.
+         */
+        get: operations["me_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Login
+         * @description Send the browser to GitHub to log in.
+         */
+        get: operations["login_auth_login_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Callback
+         * @description GitHub sends the browser back here after logging in.
+         */
+        get: operations["callback_auth_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Projects
+         * @description The repositories this person connected, or can see because a teammate did.
+         */
+        get: operations["my_projects_projects_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One Project
+         * @description The project named by ?project=.
+         */
+        get: operations["one_project_projects_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New Key
+         * @description Make a key for the project's app to report errors with. An earlier key stops working.
+         */
+        post: operations["new_key_projects__project_id__key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -32,7 +169,9 @@ export interface paths {
         put?: never;
         /**
          * Create Event
-         * @description Record one event. Sending the same event twice is safe: it is stored once.
+         * @description Record one event in the project the X-API-Key belongs to.
+         *
+         *     Sending the same event twice is safe: it is stored once.
          */
         post: operations["create_event_events_post"];
         delete?: never;
@@ -50,9 +189,9 @@ export interface paths {
         };
         /**
          * Timeline
-         * @description Events in the order they happened, or newest first with ?order=desc.
+         * @description A project's events in the order they happened, or newest first with ?order=desc.
          *
-         *     Filter with ?from=&to= and ?source= (repeatable).
+         *     Without ?project= it's the public demo. Filter with ?from=&to= and ?source= (repeatable).
          */
         get: operations["timeline_timeline_get"];
         put?: never;
@@ -72,7 +211,7 @@ export interface paths {
         };
         /**
          * List Incidents
-         * @description Incidents, newest first.
+         * @description A project's incidents, newest first. Without ?project= it's the public demo.
          */
         get: operations["list_incidents_incidents_get"];
         put?: never;
@@ -157,7 +296,7 @@ export interface paths {
         put?: never;
         /**
          * Github Webhook
-         * @description Receive a webhook from GitHub. Supported: push, workflow_run, deployment(_status).
+         * @description A webhook added by hand to the demo's repository.
          *
          *     Checks the signature and converts the payload here (fast, no database), then puts the
          *     events on the queue and answers 202. A worker saves them. GitHub gives up on a
@@ -170,10 +309,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/webhooks/github-app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Github App Webhook
+         * @description Everything our GitHub App hears, from every repository it is installed on.
+         */
+        post: operations["github_app_webhook_webhooks_github_app_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ApiKeyOut */
+        ApiKeyOut: {
+            /** Key */
+            key: string;
+        };
         /** ErrorBucket */
         ErrorBucket: {
             /**
@@ -305,6 +469,12 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** MeOut */
+        MeOut: {
+            user: components["schemas"]["UserOut"] | null;
+            /** Login Enabled */
+            login_enabled: boolean;
+        };
         /** PostmortemOut */
         PostmortemOut: {
             /** Markdown */
@@ -327,6 +497,28 @@ export interface components {
             created_at: string;
             /** Can Rewrite */
             can_rewrite: boolean;
+        };
+        /** ProjectOut */
+        ProjectOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Private */
+            private: boolean;
+            /** Connected */
+            connected: boolean;
+            /** Has Key */
+            has_key: boolean;
+            /** Last Event At */
+            last_event_at: string | null;
+        };
+        /** ProjectsOut */
+        ProjectsOut: {
+            /** Projects */
+            projects: components["schemas"]["ProjectOut"][];
+            /** Install Url */
+            install_url: string | null;
         };
         /** Source */
         Source: {
@@ -381,6 +573,13 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** UserOut */
+        UserOut: {
+            /** Login */
+            login: string;
+            /** Avatar Url */
+            avatar_url: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -419,6 +618,230 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    me_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                blackbox_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_auth_login_get: {
+        parameters: {
+            query?: {
+                next?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    callback_auth_callback_get: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                blackbox_login?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logout_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                blackbox_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_projects_projects_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                blackbox_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    one_project_projects_current_get: {
+        parameters: {
+            query?: {
+                /** @description "demo", or a project id */
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                blackbox_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_key_projects__project_id__key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                blackbox_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -473,10 +896,14 @@ export interface operations {
                 source?: ("github" | "ci" | "deploy" | "error" | "alert")[] | null;
                 limit?: number;
                 order?: "asc" | "desc";
+                /** @description "demo", or a project id */
+                project?: string;
             };
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                blackbox_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -504,10 +931,14 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description "demo", or a project id */
+                project?: string;
             };
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                blackbox_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -538,7 +969,9 @@ export interface operations {
             path: {
                 incident_id: string;
             };
-            cookie?: never;
+            cookie?: {
+                blackbox_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -569,7 +1002,9 @@ export interface operations {
             path: {
                 incident_id: string;
             };
-            cookie?: never;
+            cookie?: {
+                blackbox_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -600,7 +1035,9 @@ export interface operations {
             path: {
                 incident_id: string;
             };
-            cookie?: never;
+            cookie?: {
+                blackbox_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -631,7 +1068,9 @@ export interface operations {
             path: {
                 incident_id: string;
             };
-            cookie?: never;
+            cookie?: {
+                blackbox_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -659,9 +1098,44 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "x-github-event": string;
-                "x-hub-signature-256"?: string | null;
-                "x-github-delivery"?: string | null;
+                "X-GitHub-Event": string;
+                "X-Hub-Signature-256"?: string | null;
+                "X-GitHub-Delivery"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    github_app_webhook_webhooks_github_app_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-GitHub-Event": string;
+                "X-Hub-Signature-256"?: string | null;
+                "X-GitHub-Delivery"?: string | null;
             };
             path?: never;
             cookie?: never;

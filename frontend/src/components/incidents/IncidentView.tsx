@@ -11,7 +11,7 @@ import { PostmortemSection } from "./PostmortemSection";
 import { SuspectList } from "./SuspectList";
 
 export function IncidentView() {
-  const { id } = useParams<{ id: string }>();
+  const { project, id } = useParams<{ project: string; id: string }>();
   const { data: incident, error, refetch, dataUpdatedAt } = useIncident(id);
   const errors = useIncidentErrors(id, incident?.status === "open");
 
@@ -23,7 +23,7 @@ export function IncidentView() {
         {missing ? (
           <>
             <h1 className="text-2xl font-bold">This incident doesn’t exist</h1>
-            <Link href="/incidents" className="mt-3 inline-block py-2 underline underline-offset-4">
+            <Link href={`/p/${project}/incidents`} className="mt-3 inline-block py-2 underline underline-offset-4">
               See all incidents
             </Link>
           </>

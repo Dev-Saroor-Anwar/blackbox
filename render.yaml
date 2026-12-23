@@ -24,6 +24,17 @@ services:
         generateValue: true # copy it from the Render dashboard into GitHub's webhook settings
       - key: BLACKBOX_API_KEY
         generateValue: true # apps such as ShopLite send this to POST /events
+      # Logging in with GitHub. See "Let people log in" in the README.
+      - key: WEBSITE_URL
+        sync: false # e.g. https://blackbox.vercel.app
+      - key: GITHUB_APP_SLUG
+        sync: false
+      - key: GITHUB_APP_CLIENT_ID
+        sync: false
+      - key: GITHUB_APP_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_APP_WEBHOOK_SECRET
+        generateValue: true # copy it into the GitHub App's webhook settings
       - key: GEMINI_API_KEY
         sync: false # optional, from aistudio.google.com: lets Gemini write the postmortems
       - key: RUN_WORKER_IN_WEB

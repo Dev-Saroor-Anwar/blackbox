@@ -98,14 +98,19 @@ blackbox/
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/health` | `{"status":"ok","database":"up"}` when the API and database are working |
-| POST | `/events` | Records one event. Needs the `X-API-Key` header when `BLACKBOX_API_KEY` is set (always in production). `201` when new, `200` with the stored event when it was already received |
+| POST | `/events` | Records one event. The `X-API-Key` header decides which project it belongs to. `201` when new, `200` with the stored event when it was already received |
 | POST | `/webhooks/github` | Receives GitHub webhooks (signature checked) and answers `202` straight away; a background worker saves the events. Turns `push` into one `commit` event per commit (with the files it changed), finished `workflow_run` into `ci_<result>`, and `deployment` / `deployment_status` into `deploy_<state>`. Other kinds are acknowledged and ignored |
-| GET | `/timeline` | Events in the order they happened. Optional `?from=`, `?to=` (ISO times with timezone), `?source=` (repeatable), `?limit=` (1–1000, default 500), `?order=desc` for newest first |
-| GET | `/incidents` | Error spikes, newest first, each with when it started, how many errors, the normal level it was compared with, and up to 5 suspects with scores and reasons |
+| GET | `/timeline` | A project's events in the order they happened. `?project=` names the project; without it you get the public demo. Optional `?from=`, `?to=` (ISO times with timezone), `?source=` (repeatable), `?limit=` (1–1000, default 500), `?order=desc` for newest first |
+| GET | `/incidents` | A project's error spikes (`?project=`), newest first, each with when it started, how many errors, the normal level it was compared with, and up to 5 suspects with scores and reasons |
 | GET | `/incidents/{id}` | One incident |
 | GET | `/incidents/{id}/errors` | Errors over time around the incident (for the chart), and its first error as an example |
 | GET | `/incidents/{id}/postmortem` | The written report, or `null` if there is none |
 | POST | `/incidents/{id}/postmortem` | Writes the report (up to a minute), or returns the existing one if it can't be improved. `409` while it is being written |
+| POST | `/webhooks/github-app` | The same events, from every repository our GitHub App is installed on, plus installs and removals |
+| GET | `/me` | Who is logged in |
+| GET | `/auth/login`, `/auth/callback` | Log in with GitHub. POST `/auth/logout` logs out |
+| GET | `/projects` | The repositories you may see |
+| POST | `/projects/{id}/key` | A new key for reporting errors. Shown once; the old one stops working |
 
 Try it:
 
@@ -172,6 +177,26 @@ Every push to `main` redeploys automatically.
 
 **Free-plan behaviour.** The service sleeps after about 15 minutes without traffic and takes 30–60 s to wake. GitHub waits only 10 s for a webhook reply, so a delivery that arrives while it's asleep can show a red cross: open it in GitHub's *Recent Deliveries* and click **Redeliver**. The worker sleeps with the API, so queued jobs simply run when it wakes.
 
+## Let people log in
+
+Logging in uses a **GitHub App**. One registration covers logging in, choosing repositories and receiving their events. Without it everything else works, and the login button says it isn't set up.
+
+1. Deploy the website first; you need its address.
+2. GitHub → your profile picture → **Settings → Developer settings → GitHub Apps → New GitHub App**:
+   - **GitHub App name:** anything unique, e.g. `Blackbox Recorder`
+   - **Homepage URL:** `https://<your-site>.vercel.app`
+   - **Callback URL:** `https://<your-site>.vercel.app/api/auth/callback`. To log in on your laptop too, add a second one: `http://localhost:3000/api/auth/callback`
+   - **Request user authorization (OAuth) during installation:** off
+   - **Setup URL:** `https://<your-site>.vercel.app/api/auth/login?next=/projects`, with **Redirect on update** on
+   - **Webhook:** active, URL `https://<your-service>.onrender.com/webhooks/github-app`, and as secret the value of `GITHUB_APP_WEBHOOK_SECRET` from Render
+   - **Repository permissions,** all **Read-only:** Actions, Contents, Deployments
+   - **Subscribe to events:** Push, Workflow run, Deployment, Deployment status
+   - **Where can this app be installed?** Any account
+3. On the app's page, copy the **Client ID** and **generate a client secret**. The slug is the last part of its public address, `github.com/apps/<slug>`.
+4. In Render → `blackbox-api` → **Environment**, set `WEBSITE_URL` (no slash at the end), `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`.
+
+GitHub only sends pushes to apps with the *Contents* permission, which would also allow reading code. Blackbox never asks for code: it uses the commit titles and file names in the push message.
+
 ## Design notes
 
 **One events table for every source.** Commits, CI runs, deploys and errors are all stored as rows with `source`, `type`, `occurred_at`, `external_id` and a JSONB `payload`. The timeline is a single query, and a new source needs no schema change.
@@ -216,6 +241,14 @@ Every push to `main` redeploys automatically.
 **One report per incident.** A finished report is stored and returned as it is, so visitors can't use up the free AI quota. It can be written again only if it was written while the incident was still open, or without the AI. A lock stops two people having it written at the same moment.
 
 **What the AI gets.** Only the facts shown on the page: times, counts, commit titles, file names and the error message. People's names and the code itself are never sent. On Gemini's free plan Google may use what is sent to improve its products, so use a paid key for private projects.
+
+**Repositories never mix.** Every event and incident belongs to one project, and every query names it: spikes are counted, suspects found and reports written within one project only. One function (`can_see`) decides who may see what, and the answer for "not yours" is the same as for "doesn't exist". Tests try every address as a stranger and as a visitor.
+
+**Access comes from GitHub.** At each login Blackbox asks GitHub which repositories the person can see, and copies exactly that list. The limit: someone who loses access on GitHub keeps it here until their login expires, at most 7 days.
+
+**What isn't stored.** GitHub's access token is used once at login and forgotten. Login tokens and project keys are stored only as hashes, so a copy of the database can't be used to log in or to send events. The login itself uses `state` and PKCE, and its cookie can't be read by scripts or sent by other websites.
+
+**Private repositories never reach the AI.** Google may learn from what is sent on Gemini's free plan, so their reports always come from the template.
 
 **The browser only talks to the website.** Next.js forwards `/api/*` to the backend, so no cross-origin access has to be opened on the API.
 
