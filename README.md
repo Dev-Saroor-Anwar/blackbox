@@ -85,7 +85,7 @@ blackbox/
 ├── shoplite/                the demo shop you can break on purpose
 └── frontend/
     ├── src/app/             pages (App Router)
-    ├── src/components/      shared UI, plus one folder per area (timeline/)
+    ├── src/components/      shared UI, plus one folder per area (timeline/, incidents/)
     ├── src/hooks/           data hooks (useTimeline, useIncidents)
     ├── src/services/        API calls (api.ts is the base client)
     ├── src/lib/             logic without UI (grouping events, dates)
@@ -103,6 +103,7 @@ blackbox/
 | GET | `/timeline` | Events in the order they happened. Optional `?from=`, `?to=` (ISO times with timezone), `?source=` (repeatable), `?limit=` (1–1000, default 500), `?order=desc` for newest first |
 | GET | `/incidents` | Error spikes, newest first, each with when it started, how many errors, the normal level it was compared with, and up to 5 suspects with scores and reasons |
 | GET | `/incidents/{id}` | One incident |
+| GET | `/incidents/{id}/errors` | Errors over time around the incident (for the chart), and its first error as an example |
 
 Try it:
 
@@ -204,6 +205,8 @@ Every push to `main` redeploys automatically.
 - Suspects are worked out again on each check while the incident is open, so a webhook that arrives late still counts.
 
 **The website groups events so people can read them.** A deploy's created, in-progress and success events become one line with how long it took. Errors of one type less than a minute apart become one line with a count. Values inside event payloads come from outside, so they are checked before use, and only `http(s)` addresses become links.
+
+**The error chart starts at the incident.** The server counts errors in one-minute buckets lined up with the first error, so the jump is never split between two bars. Long incidents get wider buckets and are shown as an average per minute. Under the chart is a table with the same numbers, for anyone who can't use the chart.
 
 **The browser only talks to the website.** Next.js forwards `/api/*` to the backend, so no cross-origin access has to be opened on the API.
 

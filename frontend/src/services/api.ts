@@ -3,6 +3,9 @@ import type { components } from "@/types/api";
 export type TimelineEvent = components["schemas"]["EventOut"];
 export type Incident = components["schemas"]["IncidentOut"];
 
+export type Suspect = components["schemas"]["Suspect"];
+export type IncidentErrors = components["schemas"]["IncidentErrorsOut"];
+
 export class ApiError extends Error {
   constructor(readonly status: number) {
     super(`The API answered with status ${status}`);

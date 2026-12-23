@@ -170,6 +170,7 @@ def _score(
         deployed_at=change.deploy.occurred_at if change.deploy else None,
         score=round(100 * sum(WEIGHTS[name] * value for name, (value, _) in signals.items())),
         reasons=[reason for _, reason in signals.values() if reason],
+        simulated=payload.get("demo") is True,
     )
 
 

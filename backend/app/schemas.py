@@ -53,6 +53,8 @@ class Suspect(BaseModel):
     # 0-100. A way to rank suspects, not a probability.
     score: int
     reasons: list[str]
+    # Reported by a demo app: no real commit was pushed.
+    simulated: bool = False
 
 
 class IncidentOut(BaseModel):
@@ -74,3 +76,18 @@ class IncidentOut(BaseModel):
 class IncidentsOut(BaseModel):
     incidents: list[IncidentOut]
     count: int
+
+
+class ErrorBucket(BaseModel):
+    start: datetime
+    errors: int
+
+
+class IncidentErrorsOut(BaseModel):
+    """How many errors happened around an incident, for a chart."""
+
+    # Each bucket covers this many minutes: 1, or more for long incidents.
+    bucket_minutes: int
+    buckets: list[ErrorBucket]
+    # The first error of the incident, as an example.
+    example: EventOut | None

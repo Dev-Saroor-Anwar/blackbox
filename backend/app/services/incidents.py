@@ -4,6 +4,7 @@ For each type of error, compare the last 60 seconds with the hour before. If the
 more than 3 standard deviations above normal (a z-score above 3), open an incident.
 """
 
+import math
 import statistics
 import uuid
 from collections import defaultdict
@@ -76,6 +77,46 @@ def list_incidents(db: Session, limit: int = 50) -> list[Incident]:
 
 def get_incident(db: Session, incident_id: uuid.UUID) -> Incident | None:
     return db.get(Incident, incident_id)
+
+
+# The chart shows this much time around an incident, in at most this many buckets.
+CHART_BEFORE = 15 * MINUTE
+CHART_AFTER = 5 * MINUTE
+CHART_MAX_BUCKETS = 90
+
+
+def errors_around(
+    db: Session, incident: Incident, now: datetime
+) -> tuple[int, list[tuple[datetime, int]], Event | None]:
+    """(minutes per bucket, [(bucket start, errors)], the first error) for an incident.
+
+    Buckets are lined up with the incident's start, so the jump is never split over two.
+    """
+    end = min(incident.last_error_at + CHART_AFTER, now)
+    total = (end - incident.started_at + CHART_BEFORE) / MINUTE
+    size = max(1, math.ceil(total / CHART_MAX_BUCKETS))
+    start = incident.started_at - math.ceil(CHART_BEFORE / MINUTE / size) * size * MINUTE
+
+    index = cast(
+        func.floor(func.extract("epoch", Event.occurred_at - start) / (60 * size)), Integer
+    )
+    counts = dict(
+        db.execute(
+            select(index, func.count())
+            .where(*_errors(incident.error_type, start, end))
+            .group_by(index)
+        ).all()
+    )
+    buckets = max(1, math.ceil((end - start) / (size * MINUTE)))
+    # An error exactly at `end` belongs to the bucket after the last full one.
+    buckets = max(buckets, max(counts, default=0) + 1)
+    first = db.scalars(
+        select(Event)
+        .where(*_errors(incident.error_type, incident.started_at, end))
+        .order_by(Event.occurred_at, Event.received_at)
+        .limit(1)
+    ).first()
+    return size, [(start + i * size * MINUTE, counts.get(i, 0)) for i in range(buckets)], first
 
 
 def _errors(error_type: str, start: datetime, end: datetime):

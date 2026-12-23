@@ -207,3 +207,10 @@ def test_same_file(changed, seen, same):
 )
 def test_is_harmless(file, harmless):
     assert _is_harmless(file) is harmless
+
+
+def test_a_demo_commit_is_marked_as_simulated(world):
+    world.commit("real", 3, [PAYMENT])
+    world._add("github", "commit", ago(2), "made-up", {"sha": "made-up", "demo": True})
+    world.errors()
+    assert {s.sha: s.simulated for s in world.suspects()} == {"real": False, "made-up": True}

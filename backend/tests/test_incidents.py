@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.models import Event, Incident
-from app.services.incidents import detect_spikes, judge
+from app.services.incidents import detect_spikes, errors_around, judge
 from app.workers.tasks import CHECK_WAITING_KEY, check_incidents, request_incident_check
 
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
@@ -198,3 +198,52 @@ def test_events_in_the_same_second_keep_the_order_they_arrived(client, db):
         )
     ids = [e["external_id"] for e in client.get("/timeline").json()["events"]]
     assert ids == ["created", "started", "finished"]
+
+
+# --- Chart ------------------------------------------------------------------------------
+
+
+def chart(db, now):
+    incident = db.query(Incident).one()
+    db.refresh(incident)
+    return errors_around(db, incident, now)
+
+
+def test_chart_lines_up_with_the_start_of_the_incident(db):
+    add_errors(db, 2, seconds_ago=600)
+    add_errors(db, 9, seconds_ago=30)
+    add_errors(db, 50, seconds_ago=30, type="Other")
+    detect_spikes(db, NOW)
+    db.query(Incident).filter_by(error_type="Other").delete()
+    db.commit()
+
+    size, buckets, first = chart(db, NOW + timedelta(minutes=30))
+    assert size == 1
+    assert len(buckets) == 20  # 15 minutes before, 5 after
+    assert buckets[15] == (NOW - timedelta(seconds=30), 9)
+    assert sum(count for _, count in buckets) == 11
+    assert first.occurred_at == NOW - timedelta(seconds=30)
+
+
+def test_chart_of_a_long_incident_uses_wider_buckets_and_loses_nothing(db):
+    for minute in range(300):
+        add_errors(db, 1, seconds_ago=0, now=NOW + timedelta(minutes=minute))
+    add_errors(db, 9, seconds_ago=0)
+    detect_spikes(db, NOW)
+    end = NOW + timedelta(minutes=299)
+    detect_spikes(db, end)
+
+    size, buckets, _ = chart(db, end)
+    assert size > 1
+    assert len(buckets) <= 92
+    assert sum(count for _, count in buckets) == 309
+
+
+def test_chart_endpoint(client, db):
+    for n in range(6):
+        post_error(client, n)
+    incident_id = client.get("/incidents").json()["incidents"][0]["id"]
+    body = client.get(f"/incidents/{incident_id}/errors").json()
+    assert sum(b["errors"] for b in body["buckets"]) == 6
+    assert body["example"]["external_id"] == "err-0"
+    assert client.get(f"/incidents/{uuid.uuid4()}/errors").status_code == 404

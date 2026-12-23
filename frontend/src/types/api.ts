@@ -100,6 +100,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/incidents/{incident_id}/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Incident Errors
+         * @description Errors over time, from 15 minutes before the incident to 5 minutes after it.
+         */
+        get: operations["get_incident_errors_incidents__incident_id__errors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks/github": {
         parameters: {
             query?: never;
@@ -128,6 +148,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ErrorBucket */
+        ErrorBucket: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Errors */
+            errors: number;
+        };
         /**
          * EventIn
          * @description An event as sent to POST /events, already normalised by whoever sends it.
@@ -190,6 +220,17 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * IncidentErrorsOut
+         * @description How many errors happened around an incident, for a chart.
+         */
+        IncidentErrorsOut: {
+            /** Bucket Minutes */
+            bucket_minutes: number;
+            /** Buckets */
+            buckets: components["schemas"]["ErrorBucket"][];
+            example: components["schemas"]["EventOut"] | null;
         };
         /** IncidentOut */
         IncidentOut: {
@@ -269,6 +310,11 @@ export interface components {
             score: number;
             /** Reasons */
             reasons: string[];
+            /**
+             * Simulated
+             * @default false
+             */
+            simulated: boolean;
         };
         /** TimelineOut */
         TimelineOut: {
@@ -445,6 +491,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IncidentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_incident_errors_incidents__incident_id__errors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentErrorsOut"];
                 };
             };
             /** @description Validation Error */

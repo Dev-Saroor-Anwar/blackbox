@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchIncidents } from "@/services/incidents";
+import { fetchIncident, fetchIncidentErrors, fetchIncidents } from "@/services/incidents";
 import { REFRESH_MS } from "./useTimeline";
 
 export function useIncidents() {
@@ -7,5 +7,23 @@ export function useIncidents() {
     queryKey: ["incidents"],
     queryFn: ({ signal }) => fetchIncidents(signal),
     refetchInterval: REFRESH_MS,
+  });
+}
+
+/** One incident. Refreshed while it's open; a resolved one no longer changes. */
+export function useIncident(id: string) {
+  return useQuery({
+    queryKey: ["incidents", id],
+    queryFn: ({ signal }) => fetchIncident(id, signal),
+    refetchInterval: (query) => (query.state.data?.status === "resolved" ? false : REFRESH_MS),
+  });
+}
+
+/** Errors over time around an incident. Refreshed while `live`. */
+export function useIncidentErrors(id: string, live: boolean) {
+  return useQuery({
+    queryKey: ["incidents", id, "errors"],
+    queryFn: ({ signal }) => fetchIncidentErrors(id, signal),
+    refetchInterval: live ? REFRESH_MS : false,
   });
 }

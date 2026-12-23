@@ -1,4 +1,4 @@
-import type { Incident, TimelineEvent } from "@/services/api";
+import type { Incident, IncidentErrors, TimelineEvent } from "@/services/api";
 
 let next = 0;
 
@@ -38,6 +38,7 @@ export function makeIncident(overrides: Partial<Incident> = {}): Incident {
         deployed_at: "2026-12-22T10:04:00Z",
         score: 93,
         reasons: ["Changed shoplite/app/payment.py, where the error was raised"],
+        simulated: false,
       },
     ],
     ...overrides,
@@ -58,3 +59,20 @@ export const sampleEvents = () => [
     url: "https://github.com/me/shop/commit/abcdef1234",
   }),
 ];
+
+/** Quiet for 15 minutes, then 40 errors in one minute. */
+export function makeErrors(overrides: Partial<IncidentErrors> = {}): IncidentErrors {
+  return {
+    bucket_minutes: 1,
+    buckets: Array.from({ length: 20 }, (_, i) => ({
+      start: new Date(Date.UTC(2026, 11, 22, 9, 50 + i)).toISOString(),
+      errors: i === 15 ? 40 : 0,
+    })),
+    example: makeEvent("error", "PaymentTimeout", 5, {
+      message: "No answer within 50 ms",
+      files: ["shoplite/app/payment.py", "shoplite/app/main.py"],
+      endpoint: "POST /checkout",
+    }),
+    ...overrides,
+  };
+}

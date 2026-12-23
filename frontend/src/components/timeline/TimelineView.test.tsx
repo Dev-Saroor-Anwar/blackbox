@@ -22,6 +22,7 @@ it("tells the story: commit, deploy, errors, incident and its likely cause", asy
   expect(screen.getByText("Deployed")).toBeVisible();
   expect(await screen.findByText("Incident open: PaymentTimeout")).toBeVisible();
   expect(screen.getByText("40 errors. Normally there are none.")).toBeVisible();
+  expect(screen.getByRole("link", { name: "See the evidence" })).toHaveAttribute("href", "/incidents/incident-1");
   expect(screen.getByText(/score 93 of 100/)).toBeVisible();
   expect(screen.getByText("Something is broken: PaymentTimeout")).toBeVisible();
   expect(screen.getByRole("link", { name: "abcdef1" })).toHaveAttribute(

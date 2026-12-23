@@ -1,6 +1,6 @@
 "use client";
 
-import { useSlow } from "@/hooks/useSlow";
+import { FailedMessage, WaitingMessage } from "@/components/ServerStates";
 import { RecorderStrip } from "./RecorderStrip";
 
 /** Blank recorder paper next to a message, so waiting and empty pages still look like the page. */
@@ -23,16 +23,9 @@ export function TimelineLoading() {
 }
 
 export function TimelineWaiting() {
-  const slow = useSlow(true, 4000);
-  if (!slow) return <TimelineLoading />;
   return (
     <BlankStrip>
-      <div role="status">
-        <p className="font-bold">Waking up the server</p>
-        <p className="mt-1 text-sm text-faded">
-          It sleeps when nobody is using it, and takes up to a minute to start. The timeline appears by itself.
-        </p>
-      </div>
+      <WaitingMessage what="the timeline" />
     </BlankStrip>
   );
 }
@@ -40,17 +33,7 @@ export function TimelineWaiting() {
 export function TimelineFailed({ onRetry }: { onRetry: () => void }) {
   return (
     <BlankStrip>
-      <div role="alert">
-        <p className="font-bold">The timeline couldn’t be loaded</p>
-        <p className="mt-1 text-sm text-faded">The Blackbox server isn’t answering. It may be restarting.</p>
-      </div>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-4 min-h-11 cursor-pointer bg-ink px-4 text-sm font-bold text-sheet hover:bg-ink/85"
-      >
-        Try again
-      </button>
+      <FailedMessage title="The timeline couldn’t be loaded" onRetry={onRetry} />
     </BlankStrip>
   );
 }

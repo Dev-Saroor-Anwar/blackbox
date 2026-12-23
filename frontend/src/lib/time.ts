@@ -20,6 +20,9 @@ export function formatDay(ms: number, now: number) {
   return (date.getFullYear() === today.getFullYear() ? day : dayWithYear).format(date).replace(",", "");
 }
 
+/** "Today at 23:09:10" */
+export const formatMoment = (ms: number, now: number) => `${formatDay(ms, now)} at ${formatClock(ms)}`;
+
 /** "42 seconds", "3 minutes", "2 hours", "5 days". */
 export function formatDuration(ms: number) {
   const seconds = Math.max(1, Math.round(ms / 1000));
@@ -29,6 +32,13 @@ export function formatDuration(ms: number) {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return plural(hours, "hour");
   return plural(Math.round(hours / 24), "day");
+}
+
+/** An average as people say it: "none", "about 3 an hour", "about 12 a minute". */
+export function formatRate(perMinute: number) {
+  if (perMinute === 0) return "none";
+  if (perMinute < 1) return `about ${Math.max(1, Math.round(perMinute * 60))} an hour`;
+  return `about ${Math.round(perMinute).toLocaleString("en")} a minute`;
 }
 
 export const plural = (count: number, word: string) =>

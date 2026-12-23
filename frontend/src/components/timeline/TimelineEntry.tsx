@@ -1,4 +1,6 @@
-import { formatClock, formatDuration, plural } from "@/lib/time";
+import Link from "next/link";
+import { Simulated } from "@/components/Simulated";
+import { formatClock, formatDuration, formatRate, plural } from "@/lib/time";
 import type { Entry } from "@/lib/timeline";
 import { RecorderStrip } from "./RecorderStrip";
 
@@ -90,7 +92,7 @@ function EntryBody({ entry }: { entry: Entry }) {
           </p>
           <p className="mt-1 text-sm">
             {plural(incident.error_count, "error")}. Normally there are{" "}
-            {incident.baseline_per_minute === 0 ? "none" : `about ${incident.baseline_per_minute} a minute`}.
+            {formatRate(incident.baseline_per_minute)}.
           </p>
           <p className="mt-1 text-sm break-words">
             {suspect ? (
@@ -101,6 +103,12 @@ function EntryBody({ entry }: { entry: Entry }) {
               "No recent change explains it."
             )}
           </p>
+          <Link
+            href={`/incidents/${incident.id}`}
+            className="mt-1 inline-block py-1.5 text-sm font-bold underline decoration-2 underline-offset-4"
+          >
+            See the evidence
+          </Link>
         </div>
       );
     }
@@ -130,15 +138,6 @@ const Title = ({ alarm = false, children }: { alarm?: boolean; children: React.R
 
 const Detail = ({ children }: { children: React.ReactNode }) => (
   <p className="mt-0.5 text-sm break-words text-faded">{children}</p>
-);
-
-const Simulated = () => (
-  <span
-    className="ml-2 border border-faded px-1.5 text-xs font-normal whitespace-nowrap text-faded"
-    title="Created by the demo shop, not a real change to the code"
-  >
-    Simulated
-  </span>
 );
 
 function Sha({ sha, url }: { sha: string | null; url?: string | null }) {
